@@ -93,8 +93,10 @@ The tracker also records outbound/download clicks without query strings, copy, s
 | `MCP_WRITE_TOKEN` | Read and guarded write bearer token for `/api/mcp`; keep distinct from `MCP_TOKEN` |
 | `GITHUB_REPO` | `owner/name` target for `create_github_issue` |
 | `GHGATE_TOKEN` | ghgate client token used as the GitHub API bearer; ghgate swaps it for the real credential |
-| `HTTPS_PROXY` | ghgate proxy URL, e.g. `http://x:<ghgate-token>@<ghgate-host>:8899` |
-| `NODE_USE_ENV_PROXY` | Set to `1` so Node sends GitHub requests through `HTTPS_PROXY` |
+| `GHGATE_URL` | ghgate proxy base URL, e.g. `http://100.64.0.4:8899`; the container derives `HTTPS_PROXY` from it and `GHGATE_TOKEN` |
+| `GHGATE_CA_URL` | ghgate admin CA URL, e.g. `http://100.64.0.4:8898/ca.pem`; the container fetches it at start and sets `NODE_EXTRA_CA_CERTS` |
+| `HTTPS_PROXY` | ghgate proxy URL, e.g. `http://x:<ghgate-token>@<ghgate-host>:8899`; derived in the container when `GHGATE_URL` and `GHGATE_TOKEN` are set |
+| `NODE_USE_ENV_PROXY` | Set to `1` so Node sends GitHub requests through `HTTPS_PROXY` (already set in the image) |
 | `NODE_EXTRA_CA_CERTS` | Path to the CA bundle containing ghgate's certificates |
 | `COOKIE_DOMAIN` | Optional, e.g. `.example.com`; needed for the owner cookie to reach the tracker on the apex domain |
 
@@ -117,7 +119,7 @@ Write tools (listed and callable only with write auth, and each requires `confir
 - `create_draft` writes a Markdown file under `content/drafts` in `SITE_REPO_PATH`; it never publishes.
 - `create_github_issue` opens an issue in `GITHUB_REPO` through ghgate.
 
-GitHub writes need a ghgate client token allowed to write the target repo. Point Node at ghgate with `HTTPS_PROXY` (token in the URL), `NODE_USE_ENV_PROXY=1`, `NODE_EXTRA_CA_CERTS`, and `GHGATE_TOKEN`. No GitHub token is stored in Waymark or handed to the agent.
+GitHub writes need a ghgate client token allowed to write the target repo. Point Node at ghgate with `HTTPS_PROXY` (token in the URL), `NODE_USE_ENV_PROXY=1`, `NODE_EXTRA_CA_CERTS`, and `GHGATE_TOKEN`. In the container, setting `GHGATE_URL` and `GHGATE_CA_URL` lets the entrypoint derive `HTTPS_PROXY` and fetch the CA bundle at start. No GitHub token is stored in Waymark or handed to the agent.
 
 ## Development
 
