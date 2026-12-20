@@ -21,16 +21,15 @@ ENV NODE_ENV=production \
     DATABASE_PATH=/data/waymark.db \
     NODE_USE_ENV_PROXY=1
 
-RUN addgroup -S -g 1000 nextjs && adduser -S -u 1000 -G nextjs nextjs \
- && mkdir -p /data && chown nextjs:nextjs /data
+RUN mkdir -p /data && chown node:node /data
 
-COPY --from=builder --chown=nextjs:nextjs /app/public ./public
-COPY --from=builder --chown=nextjs:nextjs /app/.next/standalone ./
-COPY --from=builder --chown=nextjs:nextjs /app/.next/static ./.next/static
-COPY --chown=nextjs:nextjs docker-entrypoint.sh /app/docker-entrypoint.sh
+COPY --from=builder --chown=node:node /app/public ./public
+COPY --from=builder --chown=node:node /app/.next/standalone ./
+COPY --from=builder --chown=node:node /app/.next/static ./.next/static
+COPY --chown=node:node docker-entrypoint.sh /app/docker-entrypoint.sh
 RUN chmod 0755 /app/docker-entrypoint.sh
 
-USER nextjs
+USER node
 EXPOSE 3000
 VOLUME ["/data"]
 HEALTHCHECK --interval=60s --timeout=5s --start-period=10s --retries=3 \
