@@ -93,6 +93,7 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
                 <thead>
                   <tr className="border-b border-border text-xs">
                     <th className="px-5 py-2.5 font-medium">Email</th>
+                    <th className="px-5 py-2.5 font-medium">Stage</th>
                     <th className="px-5 py-2.5 font-medium">Last action</th>
                     <th className="px-5 py-2.5 font-medium">Source</th>
                     <th className="px-5 py-2.5 text-right font-medium">When</th>
@@ -104,6 +105,7 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
                       <td className="px-5 py-3">
                         <Link href={`/people/${lead.personId}`} className="text-foreground hover:text-brand-text">{lead.email}</Link>
                       </td>
+                      <td className="px-5 py-3 text-xs text-muted-foreground">{lead.stage || "new"}</td>
                       <td className="px-5 py-3 font-mono text-xs text-muted-foreground">{lead.lastEvent}</td>
                       <td className="px-5 py-3 text-xs text-muted-foreground">{lead.source}</td>
                       <td className="px-5 py-3 text-right text-xs text-muted-foreground">{formatRelative(lead.lastSeen)}</td>

@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { accessSync, constants, existsSync } from "node:fs";
 import { join } from "node:path";
 
 const problems = [];
@@ -28,14 +28,38 @@ lines.push(`database ${dataPath}`);
 
 const siteRepo = process.env.SITE_REPO_PATH?.trim() || "";
 if (siteRepo) {
-  if (existsSync(join(siteRepo, "content", "posts"))) lines.push(`content ${siteRepo}`);
-  else warnings.push(`SITE_REPO_PATH is set but ${join(siteRepo, "content", "posts")} was not found.`);
+  if (existsSync(join(siteRepo, "content", "posts"))) {
+    lines.push(`content ${siteRepo}`);
+    try {
+      accessSync(siteRepo, constants.W_OK);
+    } catch {
+      warnings.push("SITE_REPO_PATH is not writable; create_draft will fail.");
+    }
+  } else warnings.push(`SITE_REPO_PATH is set but ${join(siteRepo, "content", "posts")} was not found.`);
 } else {
-  warnings.push("SITE_REPO_PATH is unset; the Content slice has no inventory.");
+  warnings.push("SITE_REPO_PATH is unset; the Content slice has no inventory and create_draft is disabled.");
 }
 
-if (process.env.MCP_TOKEN?.trim()) lines.push("MCP token set");
-else warnings.push("MCP_TOKEN is unset; /api/mcp allows only the signed-in owner.");
+const mcpRead = process.env.MCP_TOKEN?.trim() || "";
+const mcpWrite = process.env.MCP_WRITE_TOKEN?.trim() || "";
+if (mcpRead) lines.push("MCP read token set");
+else warnings.push("MCP_TOKEN is unset; bearer reads are disabled.");
+if (mcpWrite) {
+  if (mcpWrite === mcpRead) warnings.push("MCP_WRITE_TOKEN equals MCP_TOKEN; use separate tokens.");
+  else lines.push("MCP write token set");
+} else {
+  warnings.push("MCP_WRITE_TOKEN is unset; bearer write tools are disabled (owner session can still write).");
+}
+
+if (process.env.GHGATE_TOKEN?.trim()) lines.push("ghgate token set");
+else warnings.push("GHGATE_TOKEN is unset; create_github_issue is disabled.");
+if (process.env.GITHUB_REPO?.trim()) lines.push(`GitHub repo ${process.env.GITHUB_REPO.trim()}`);
+else warnings.push("GITHUB_REPO is unset; create_github_issue is disabled.");
+if (mcpWrite && process.env.GHGATE_TOKEN?.trim()) {
+  if (!process.env.HTTPS_PROXY?.trim() && !process.env.https_proxy?.trim()) warnings.push("HTTPS_PROXY is unset; GitHub writes cannot reach ghgate.");
+  if (process.env.NODE_USE_ENV_PROXY !== "1") warnings.push("NODE_USE_ENV_PROXY is not 1; Node will not send GitHub writes through ghgate.");
+  if (!process.env.NODE_EXTRA_CA_CERTS?.trim()) warnings.push("NODE_EXTRA_CA_CERTS is unset; ghgate's CA will not be trusted.");
+}
 
 for (const line of lines) console.log(`ok   ${line}`);
 for (const warning of warnings) console.warn(`warn ${warning}`);

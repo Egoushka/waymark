@@ -20,10 +20,10 @@ Most privacy-friendly analytics tools count visitors but do not help you underst
 | **Business** | Waitlist funnels per product, price answers, newsletter funnel, identified leads | built from tracked events |
 | **Content** | Read-only inventory of posts, drafts and docs from the mounted site repo | built |
 | **Site operations** | Live checks for home, status feed, sitemap, feed, robots, search index; deploy state | built |
-| **MCP** | Read-only JSON-RPC endpoint at `/api/mcp`: overview, people, person, events, business, content, site health | built |
-| **Content editing** | Markdown editor, preview, drafting, validation, publish through a PR | planned |
+| **MCP** | JSON-RPC endpoint at `/api/mcp`: read tools for overview, people, person, events, business, content, site health; guarded write tools for notes, lead stage, drafts and GitHub issues via ghgate | built |
+| **Content editing** | Markdown editor, preview, validation, publish through a PR | planned |
 | **Site redo** | Rebuild hrabovskyi.online from the same content and first-party data | planned |
-| **Write tools** | Guarded MCP actions for replies, publishing and outreach with human approval | planned |
+| **Write tools** | Guarded MCP writes with separate write token and `confirm: true`; read tools stay the default | built |
 
 ## Privacy
 
@@ -85,13 +85,19 @@ window.waymark.identify(email);
 | `DATABASE_PATH` | SQLite file, default `./data/waymark.db` |
 | `SITE_ORIGIN` | Public origin of the site with the tracker, used for origin checks |
 | `SITE_PUBLIC_URL` | Live site checked by the Site slice, default `https://hrabovskyi.online` |
-| `SITE_REPO_PATH` | Mounted site repo for the read-only Content inventory |
-| `MCP_TOKEN` | Bearer token for `/api/mcp`; empty allows only the signed-in owner |
+| `SITE_REPO_PATH` | Mounted site repo for the Content inventory; writable to allow `create_draft` |
+| `MCP_TOKEN` | Read-only bearer token for `/api/mcp` |
+| `MCP_WRITE_TOKEN` | Read and guarded write bearer token for `/api/mcp`; keep distinct from `MCP_TOKEN` |
+| `GITHUB_REPO` | `owner/name` target for `create_github_issue` |
+| `GHGATE_TOKEN` | ghgate client token used as the GitHub API bearer; ghgate swaps it for the real credential |
+| `HTTPS_PROXY` | ghgate proxy URL, e.g. `http://x:<ghgate-token>@<ghgate-host>:8899` |
+| `NODE_USE_ENV_PROXY` | Set to `1` so Node sends GitHub requests through `HTTPS_PROXY` |
+| `NODE_EXTRA_CA_CERTS` | Path to the CA bundle containing ghgate's certificates |
 | `COOKIE_DOMAIN` | Optional, e.g. `.example.com`; needed for the owner cookie to reach the tracker on the apex domain |
 
 ## MCP
 
-Connect an agent to `https://analytics.hrabovskyi.online/api/mcp` with `Authorization: Bearer $MCP_TOKEN`. It speaks JSON-RPC 2.0 and is read-only in v0.1.
+Connect an agent to `https://analytics.hrabovskyi.online/api/mcp` with `Authorization: Bearer $MCP_TOKEN` for read tools, or `Authorization: Bearer $MCP_WRITE_TOKEN` for read and write tools. A signed-in owner session can also call `/api/mcp`.
 
 ```bash
 curl -s https://analytics.hrabovskyi.online/api/mcp \
@@ -100,7 +106,15 @@ curl -s https://analytics.hrabovskyi.online/api/mcp \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
 
-Tools: `overview`, `list_people`, `get_person`, `list_events`, `business_overview`, `list_content`, `site_health`.
+Read tools: `overview`, `list_people`, `get_person`, `list_events`, `business_overview`, `list_content`, `site_health`.
+
+Write tools (listed and callable only with write auth, and each requires `confirm: true`):
+- `add_person_note` adds an internal note to a person.
+- `set_lead_stage` sets `new`, `contacted`, `qualified`, `waitlist`, `customer` or `dropped`.
+- `create_draft` writes a Markdown file under `content/drafts` in `SITE_REPO_PATH`; it never publishes.
+- `create_github_issue` opens an issue in `GITHUB_REPO` through ghgate.
+
+GitHub writes need a ghgate client token allowed to write the target repo. Point Node at ghgate with `HTTPS_PROXY` (token in the URL), `NODE_USE_ENV_PROXY=1`, `NODE_EXTRA_CA_CERTS`, and `GHGATE_TOKEN`. No GitHub token is stored in Waymark or handed to the agent.
 
 ## Development
 

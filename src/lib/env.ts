@@ -29,6 +29,14 @@ export function mcpToken(): string {
   return process.env.MCP_TOKEN?.trim() || "";
 }
 
+export function mcpWriteToken(): string {
+  return process.env.MCP_WRITE_TOKEN?.trim() || "";
+}
+
+export function githubRepo(): string {
+  return process.env.GITHUB_REPO?.trim() || "";
+}
+
 export function cookieDomain(): string {
   return process.env.COOKIE_DOMAIN?.trim() ?? "";
 }

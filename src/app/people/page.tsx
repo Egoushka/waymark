@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/icon";
-import { Panel } from "@/components/panel";
+import { Chip, Panel } from "@/components/panel";
 import { Shell } from "@/components/shell";
 import { formatNumber, formatRelative } from "@/lib/format";
 import { getDb } from "@/lib/db";
@@ -59,6 +59,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                       <Link href={`/people/${person.id}`} className="inline-flex items-center gap-2 font-medium text-foreground hover:text-brand-text">
                         {person.email || <span className="font-normal text-muted-foreground">Anonymous</span>}
                         <span className="font-mono text-[11px] text-muted-foreground">{person.id.slice(0, 8)}</span>
+                        {person.stage ? <Chip tone="brand">{person.stage}</Chip> : null}
                       </Link>
                     </td>
                     <td className="px-5 py-3 text-right font-mono text-xs">{person.devices}</td>

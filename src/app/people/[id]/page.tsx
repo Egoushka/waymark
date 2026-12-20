@@ -88,6 +88,30 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         </Panel>
 
         <div className="grid gap-5">
+          <Panel title="Lead status" meta="set by write tools">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-xs text-muted-foreground">Stage</span>
+              <Chip tone={data.person.stage ? "brand" : "muted"}>{data.person.stage || "new"}</Chip>
+            </div>
+            <div className="mt-4 border-t border-border pt-3">
+              <p className="text-xs text-muted-foreground">Notes</p>
+              {data.notes.length === 0 ? (
+                <p className="mt-2 text-sm text-muted-foreground">No notes yet.</p>
+              ) : (
+                <ul className="mt-2 space-y-3">
+                  {data.notes.map((note) => (
+                    <li key={note.id}>
+                      <p className="whitespace-pre-wrap text-sm text-foreground">{note.body}</p>
+                      <p className="mt-1 text-[11px] text-muted-foreground" title={formatDateTime(note.createdAt)}>
+                        {formatRelative(note.createdAt)}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </Panel>
+
           <Panel title="Identity" meta="how rows merge">
             {data.identities.length === 0 ? (
               <p className="text-sm text-muted-foreground">No email yet. Identify from a form or call waymark.identify(email).</p>

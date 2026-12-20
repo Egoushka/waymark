@@ -9,8 +9,18 @@ const SCHEMA = `
 CREATE TABLE IF NOT EXISTS person (
   id TEXT PRIMARY KEY,
   created_at INTEGER NOT NULL,
-  last_seen INTEGER NOT NULL
+  last_seen INTEGER NOT NULL,
+  stage TEXT NOT NULL DEFAULT ''
 );
+
+CREATE TABLE IF NOT EXISTS person_note (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  person_id TEXT NOT NULL REFERENCES person(id) ON DELETE CASCADE,
+  body TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_person_note_person ON person_note(person_id);
 
 CREATE TABLE IF NOT EXISTS visitor (
   id TEXT PRIMARY KEY,
@@ -83,6 +93,10 @@ export function openDb(file: string = databasePath()): Db {
   db.exec("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
   if (file !== ":memory:") db.exec("PRAGMA journal_mode = WAL;");
   db.exec(SCHEMA);
+  const personColumns = db.prepare("PRAGMA table_info(person)").all() as { name: string }[];
+  if (!personColumns.some((column) => column.name === "stage")) {
+    db.exec("ALTER TABLE person ADD COLUMN stage TEXT NOT NULL DEFAULT ''");
+  }
   return db;
 }
 

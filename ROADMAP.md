@@ -12,7 +12,7 @@ Waymark is the open-source site console for hrabovskyi.online. It replaces Umami
 | Deploy and health | `/status.json`, sitemap, feed, robots, Pagefind | **Built:** Site page and MCP `site_health` |
 | Search | Pagefind | Keep |
 | Comments | Remark42 | Keep |
-| Agent access | none | **Built:** read-only MCP at `/api/mcp` |
+| Agent access | none | **Built:** read MCP plus guarded write tools at `/api/mcp`; GitHub writes go through ghgate |
 
 ## Why not reuse an existing analytics product
 
@@ -38,10 +38,10 @@ The data volume is small (tens of human visitors a week, one box). One SQLite fi
 2. **Business** (built): waitlist funnels by product, price answers, newsletter funnel, identified leads.
 3. **Content inventory** (built): mounted site repo, posts/drafts/docs.
 4. **Site operations** (built): live probes and deploy state.
-5. **MCP** (built): read-only tools for all of the above.
+5. **MCP** (built): read tools plus guarded writes: person notes, lead stage, local drafts and GitHub issues through ghgate. Separate write token and `confirm: true` for every write.
 6. **Site integration**: send `/track.js` and `/api/track` from hrabovskyi.online, call `waymark.identify(email)` on form success, add visible Analytics entry to the footer, update privacy page, run beside Umami for a short window.
 7. **Content editing**: Markdown editor with preview, validation and publish through a pull request. No direct write to the live tree.
-8. **Guarded write tools**: replies and publishing that require human approval; read tools stay the default.
+8. **Publishing and outreach tools**: extend guarded MCP writes beyond drafts and issues; keep write tools opt-in and confirmed.
 9. **Site redo**: rebuild hrabovskyi.online from the same content, with Waymark as the first-party data layer and the footer as a visible entrance.
 10. **Retire Umami**: export/keep history if useful, then remove the Umami stack, reader secrets and old cockpit Umami source.
 
@@ -49,5 +49,6 @@ The data volume is small (tens of human visitors a week, one box). One SQLite fi
 
 - Public app behind the owner login; optional Pocket ID in front on the lab host.
 - Ingest must be same-origin through the main site, so `wm_owner` on the apex domain can exclude the owner from tracking.
-- One persistent volume for `/data/waymark.db`; mount the site repo read-only for Content.
+- One persistent volume for `/data/waymark.db`; mount the site repo for Content, writable if `create_draft` should work.
+- GitHub writes go through ghgate; no GitHub token in Waymark. Set `NODE_USE_ENV_PROXY=1`, `HTTPS_PROXY` with the ghgate client token, `NODE_EXTRA_CA_CERTS` and `GHGATE_TOKEN`.
 - No ClickHouse, Redis, Kafka or cloud dependency.

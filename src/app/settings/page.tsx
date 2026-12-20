@@ -1,7 +1,7 @@
 import { CopySnippet } from "@/components/copy-snippet";
 import { Panel } from "@/components/panel";
 import { Shell } from "@/components/shell";
-import { adminPasswordHash, cookieDomain, databasePath, mcpToken, siteOrigin, siteRepoPath } from "@/lib/env";
+import { adminPasswordHash, cookieDomain, databasePath, githubRepo, mcpToken, mcpWriteToken, siteOrigin, siteRepoPath } from "@/lib/env";
 import { requireOwner } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -60,8 +60,18 @@ export default async function SettingsPage() {
                 <dd className="mt-0.5 break-all font-mono text-xs text-foreground">{siteRepoPath() || "not mounted"}</dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">MCP token</dt>
+                <dt className="text-xs text-muted-foreground">MCP read token</dt>
                 <dd className="mt-0.5 font-mono text-xs text-foreground">{mcpToken() ? "configured" : "owner session only"}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">MCP write token</dt>
+                <dd className="mt-0.5 font-mono text-xs text-foreground">{mcpWriteToken() ? "configured" : "writes need owner session"}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">GitHub writes</dt>
+                <dd className="mt-0.5 break-all font-mono text-xs text-foreground">
+                  {githubRepo() && process.env.GHGATE_TOKEN?.trim() ? `${githubRepo()} via ghgate` : "not configured"}
+                </dd>
               </div>
             </dl>
           </Panel>
@@ -69,8 +79,13 @@ export default async function SettingsPage() {
           <Panel title="MCP">
             <p className="text-sm leading-6 text-muted-foreground">
               Point an agent at <code className="font-mono text-xs text-foreground">/api/mcp</code> with{" "}
-              <code className="font-mono text-xs text-foreground">Authorization: Bearer $MCP_TOKEN</code>. It exposes read-only tools for
-              analytics, people, events, business funnels, content inventory and site health.
+              <code className="font-mono text-xs text-foreground">Authorization: Bearer $MCP_TOKEN</code> for read tools, or{" "}
+              <code className="font-mono text-xs text-foreground">$MCP_WRITE_TOKEN</code> for read and guarded write tools. Write tools are{" "}
+              <code className="font-mono text-xs text-foreground">add_person_note</code>,{" "}
+              <code className="font-mono text-xs text-foreground">set_lead_stage</code>,{" "}
+              <code className="font-mono text-xs text-foreground">create_draft</code> (local draft only, never publishes) and{" "}
+              <code className="font-mono text-xs text-foreground">create_github_issue</code> through ghgate. Every write requires{" "}
+              <code className="font-mono text-xs text-foreground">confirm: true</code>.
             </p>
           </Panel>
 

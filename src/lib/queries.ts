@@ -24,6 +24,7 @@ export type RecentEvent = {
 export type PersonSummary = {
   id: string;
   email: string;
+  stage: string;
   devices: number;
   visits: number;
   pageviews: number;
@@ -34,8 +35,9 @@ export type PersonSummary = {
 };
 
 export type PersonDetail = {
-  person: { id: string; firstSeen: number; lastSeen: number };
+  person: { id: string; firstSeen: number; lastSeen: number; stage: string };
   identities: { kind: string; value: string; createdAt: number }[];
+  notes: { id: number; body: string; createdAt: number }[];
   visitors: { id: string; browser: string; os: string; device: string; screen: string; language: string; timezone: string; country: string; createdAt: number; lastSeen: number }[];
   visits: { id: string; startedAt: number; lastAt: number; entryPath: string; exitPath: string; referrerDomain: string; utmSource: string; pageviews: number; events: number }[];
   events: (RecentEvent & { visitId: string; title: string; referrer: string; device: string; browser: string; os: string })[];
@@ -146,6 +148,7 @@ export function getPeople(db: Db, query = ""): PersonSummary[] {
     SELECT p.id AS id,
            p.created_at AS firstSeen,
            p.last_seen AS lastSeen,
+           p.stage AS stage,
            COALESCE((SELECT value FROM identity i WHERE i.person_id = p.id AND i.kind = 'email' LIMIT 1), '') AS email,
            (SELECT COUNT(*) FROM visitor v WHERE v.person_id = p.id) AS devices,
            (SELECT COUNT(*) FROM visit s JOIN visitor v ON v.id = s.visitor_id WHERE v.person_id = p.id) AS visits,
@@ -161,9 +164,10 @@ export function getPeople(db: Db, query = ""): PersonSummary[] {
 }
 
 export function getPerson(db: Db, personId: string): PersonDetail | null {
-  const personRow = db.prepare("SELECT id, created_at AS firstSeen, last_seen AS lastSeen FROM person WHERE id = ?").get(personId) as { id: string; firstSeen: number; lastSeen: number } | undefined;
+  const personRow = db.prepare("SELECT id, created_at AS firstSeen, last_seen AS lastSeen, stage FROM person WHERE id = ?").get(personId) as { id: string; firstSeen: number; lastSeen: number; stage: string } | undefined;
   if (!personRow) return null;
   const identities = db.prepare("SELECT kind, value, created_at AS createdAt FROM identity WHERE person_id = ? ORDER BY created_at").all(personId) as { kind: string; value: string; createdAt: number }[];
+  const notes = db.prepare("SELECT id, body, created_at AS createdAt FROM person_note WHERE person_id = ? ORDER BY created_at DESC, id DESC").all(personId) as { id: number; body: string; createdAt: number }[];
   const visitors = db.prepare(
     "SELECT id, browser, os, device, screen, language, timezone, country, created_at AS createdAt, last_seen AS lastSeen FROM visitor WHERE person_id = ? ORDER BY last_seen DESC"
   ).all(personId) as PersonDetail["visitors"];
@@ -187,7 +191,7 @@ export function getPerson(db: Db, personId: string): PersonDetail | null {
     ORDER BY e.ts DESC
     LIMIT 200
   `).all(personId) as PersonDetail["events"];
-  return { person: personRow, identities, visitors, visits, events };
+  return { person: personRow, identities, notes, visitors, visits, events };
 }
 
 export function getEventSummary(db: Db, days = 30, now = Date.now()): { summary: EventSummary[]; recent: RecentEvent[] } {

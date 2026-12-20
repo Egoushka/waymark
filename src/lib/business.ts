@@ -13,6 +13,7 @@ export type ProductFunnel = {
 export type BusinessLead = {
   personId: string;
   email: string;
+  stage: string;
   source: string;
   lastEvent: string;
   lastSeen: number;
@@ -172,7 +173,8 @@ export function getBusinessOverview(db: Db, days = 30, now = Date.now()): Busine
     const visitsRow = db
       .prepare("SELECT COUNT(DISTINCT s.id) AS visits FROM visit s JOIN visitor v ON v.id = s.visitor_id WHERE v.person_id = ?")
       .get(lead.personId) as { visits: number };
-    return { ...lead, visits: Number(visitsRow.visits) };
+    const stageRow = db.prepare("SELECT stage FROM person WHERE id = ?").get(lead.personId) as { stage: string } | undefined;
+    return { ...lead, stage: stageRow?.stage ?? "", visits: Number(visitsRow.visits) };
   }).sort((a, b) => b.lastSeen - a.lastSeen);
 
   return {
