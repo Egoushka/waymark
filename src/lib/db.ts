@@ -62,7 +62,8 @@ CREATE TABLE IF NOT EXISTS visit (
   utm_campaign TEXT NOT NULL DEFAULT '',
   country TEXT NOT NULL DEFAULT '',
   pageviews INTEGER NOT NULL DEFAULT 0,
-  events INTEGER NOT NULL DEFAULT 0
+  events INTEGER NOT NULL DEFAULT 0,
+  traits TEXT NOT NULL DEFAULT '{}'
 );
 
 CREATE INDEX IF NOT EXISTS idx_visit_visitor ON visit(visitor_id);
@@ -96,6 +97,10 @@ export function openDb(file: string = databasePath()): Db {
   const personColumns = db.prepare("PRAGMA table_info(person)").all() as { name: string }[];
   if (!personColumns.some((column) => column.name === "stage")) {
     db.exec("ALTER TABLE person ADD COLUMN stage TEXT NOT NULL DEFAULT ''");
+  }
+  const visitColumns = db.prepare("PRAGMA table_info(visit)").all() as { name: string }[];
+  if (!visitColumns.some((column) => column.name === "traits")) {
+    db.exec("ALTER TABLE visit ADD COLUMN traits TEXT NOT NULL DEFAULT '{}'");
   }
   return db;
 }

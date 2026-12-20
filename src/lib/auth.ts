@@ -3,11 +3,9 @@ import { sign, unsign } from "./signed";
 
 export const SESSION_COOKIE = "wm_session";
 export const OWNER_COOKIE = "wm_owner";
-export const VISITOR_COOKIE = "wm_vid";
 
 export const SESSION_SECONDS = 30 * 24 * 60 * 60;
 export const OWNER_SECONDS = 365 * 24 * 60 * 60;
-export const VISITOR_SECONDS = 13 * 30 * 24 * 60 * 60;
 
 type ScryptParts = { n: number; r: number; p: number; salt: Buffer; key: Buffer };
 
@@ -68,20 +66,5 @@ export function isValidOwnerToken(token: string | undefined | null): boolean {
     return unsign(token) === "owner:1";
   } catch {
     return false;
-  }
-}
-
-export function makeVisitorToken(id: string): string {
-  return sign(`visitor:${id}`);
-}
-
-export function readVisitorToken(token: string | undefined | null): string | null {
-  if (!token) return null;
-  try {
-    const value = unsign(token);
-    const match = value ? /^visitor:([0-9a-f-]{36})$/i.exec(value) : null;
-    return match ? match[1].toLowerCase() : null;
-  } catch {
-    return null;
   }
 }

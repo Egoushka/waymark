@@ -25,7 +25,7 @@ The data volume is small (tens of human visitors a week, one box). One SQLite fi
 ## Identity and privacy
 
 - First-party only. No third-party scripts, no cloud, no raw IP addresses stored.
-- `wm_vid`: random visitor id, HttpOnly, 13 months.
+- No automatic analytics cookie: cookieless monthly HMAC by default; opt-in host `visitor-id` cookie is read when present.
 - `wm_session`: signed owner session, dashboard host only.
 - `wm_owner`: signed owner marker set at login; ingest drops events carrying it.
 - Email links merge two browsers into one person only when a form calls `waymark.identify(email)`.

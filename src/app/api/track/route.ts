@@ -1,8 +1,8 @@
-import { OWNER_COOKIE, VISITOR_COOKIE, VISITOR_SECONDS, isValidOwnerToken, makeVisitorToken, readVisitorToken } from "@/lib/auth";
-import { parseCookieHeader, serializeCookie } from "@/lib/cookies";
+import { OWNER_COOKIE, isValidOwnerToken } from "@/lib/auth";
+import { parseCookieHeader } from "@/lib/cookies";
 import { getDb } from "@/lib/db";
-import { cookieDomain, cookieSecure, siteOrigin } from "@/lib/env";
-import { parseTrackInput, recordTrack } from "@/lib/tracking";
+import { authSecret, siteOrigin } from "@/lib/env";
+import { anonymousVisitorId, parseTrackInput, recordTrack, resolveVisitorId } from "@/lib/tracking";
 
 export const runtime = "nodejs";
 
@@ -59,28 +59,24 @@ export async function POST(request: Request) {
 
   const cookies = parseCookieHeader(request.headers.get("cookie"));
   if (isValidOwnerToken(cookies[OWNER_COOKIE])) return new Response(null, { status: 204 });
+  if (cookies["waymark-off"] === "1" || cookies["umami-off"] === "1") return new Response(null, { status: 204 });
 
-  const result = recordTrack(getDb(), parsed.value, {
-    visitorId: readVisitorToken(cookies[VISITOR_COOKIE]),
-    userAgent: request.headers.get("user-agent"),
+  const now = Date.now();
+  const userAgent = request.headers.get("user-agent") ?? "";
+  const optInVisitorId = cookies["visitor-id"];
+  const secret = authSecret();
+  const visitorId = resolveVisitorId({ optInVisitorId, ip: key, userAgent, now, secret });
+  const anonymousId = anonymousVisitorId({ ip: key, userAgent, now, secret });
+
+  recordTrack(getDb(), parsed.value, {
+    visitorId,
+    anonymousVisitorId: anonymousId,
+    userAgent,
     country: request.headers.get("cf-ipcountry") ?? request.headers.get("x-vercel-ip-country"),
+    now,
   });
 
-  const headers = new Headers();
-  if (result.setVisitorCookie && result.visitorId) {
-    const domain = cookieDomain();
-    headers.append(
-      "Set-Cookie",
-      serializeCookie(VISITOR_COOKIE, makeVisitorToken(result.visitorId), {
-        maxAge: VISITOR_SECONDS,
-        httpOnly: true,
-        secure: cookieSecure(),
-        sameSite: "Lax",
-        domain: domain || undefined,
-      })
-    );
-  }
-  return new Response(null, { status: 204, headers });
+  return new Response(null, { status: 204 });
 }
 
 export async function OPTIONS() {

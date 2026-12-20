@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { parseCookieHeader, serializeCookie } from "../src/lib/cookies";
-import { makeSessionToken, isValidSession, makeOwnerToken, isValidOwnerToken, makeVisitorToken, readVisitorToken } from "../src/lib/auth";
+import { makeSessionToken, isValidSession, makeOwnerToken, isValidOwnerToken } from "../src/lib/auth";
 
 test("cookie header parsing and serializing", () => {
   const header = serializeCookie("wm_vid", "abc", { maxAge: 60, httpOnly: true, sameSite: "Lax", secure: true });
@@ -17,13 +17,10 @@ test("session tokens verify and expire", () => {
   assert.equal(isValidSession(token, 1_000_000 + 31 * 24 * 60 * 60 * 1000), false);
 });
 
-test("owner and visitor tokens round-trip and reject tampering", () => {
+test("owner tokens round-trip and reject tampering", () => {
   const owner = makeOwnerToken();
   assert.equal(isValidOwnerToken(owner), true);
   assert.equal(isValidOwnerToken(`${owner}x`), false);
-  const visitor = makeVisitorToken("12345678-1234-1234-1234-123456789abc");
-  assert.equal(readVisitorToken(visitor), "12345678-1234-1234-1234-123456789abc");
-  assert.equal(readVisitorToken("12345678-1234-1234-1234-123456789abc.evil"), null);
 });
 
 test("signed value binds its payload", () => {
