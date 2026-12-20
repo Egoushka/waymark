@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import type { Db } from "./db";
 
 export type TrackKind = "pageview" | "event" | "identify";
@@ -12,7 +12,9 @@ export type TrackInput = {
   title?: string;
   r?: string;
   props?: TrackProps;
+  traits?: TrackProps;
   email?: string;
+  remember?: boolean;
   utm?: { source?: string; medium?: string; campaign?: string };
   screen?: string;
   language?: string;
@@ -23,6 +25,8 @@ export type ParseResult = { ok: true; value: TrackInput } | { ok: false; error: 
 
 export type TrackContext = {
   visitorId?: string | null;
+  /** The cookieless visitor id for this browser, when an opt-in cookie is present. Used to join a remembered visitor. */
+  anonymousVisitorId?: string | null;
   userAgent?: string | null;
   country?: string | null;
   now?: number;
@@ -30,7 +34,6 @@ export type TrackContext = {
 
 export type TrackResult = {
   visitorId: string | null;
-  setVisitorCookie: boolean;
   stored: boolean;
   bot?: boolean;
 };
@@ -74,9 +77,13 @@ export function parseTrackInput(raw: unknown): ParseResult {
     result.n = name;
   }
   if (t === "identify") {
-    const email = cleanString(input.email, 254).toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "Email is invalid." };
-    result.email = email;
+    if (input.remember === true) {
+      result.remember = true;
+    } else {
+      const email = cleanString(input.email, 254).toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "Email is invalid." };
+      result.email = email;
+    }
   } else {
     const p = cleanString(input.p, 512) || "/";
     if (!p.startsWith("/") || p.startsWith("//")) return { ok: false, error: "Path is invalid." };
@@ -85,6 +92,8 @@ export function parseTrackInput(raw: unknown): ParseResult {
     result.r = cleanString(input.r, 1024);
     const props = cleanProps(input.props);
     if (props && Object.keys(props).length > 0) result.props = props;
+    const traits = cleanProps(input.traits);
+    if (traits && Object.keys(traits).length > 0) result.traits = traits;
     if (input.utm && typeof input.utm === "object" && !Array.isArray(input.utm)) {
       const utm = input.utm as Record<string, unknown>;
       const source = cleanString(utm.source, 100);
@@ -132,7 +141,41 @@ export function parseUserAgent(userAgent: string | null | undefined): ParsedUser
 }
 
 function validUuid(value: string | null | undefined): boolean {
-  return !!value && /^[0-9a-f-]{36}$/i.test(value);
+  return !!value && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}
+
+function deriveUuid(secret: string, purpose: string, value: string): string {
+  const hex = createHmac("sha256", secret).update(`${purpose}:${value}`).digest("hex").slice(0, 32);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
+/**
+ * Cookieless visitor id: HMAC of the network address, browser and current UTC month with AUTH_SECRET. The raw
+ * address is never stored and the id changes every month, so a visitor cannot be followed across months without
+ * opting in to the site's visitor-id cookie.
+ */
+export function anonymousVisitorId(input: {
+  ip?: string | null;
+  userAgent?: string | null;
+  now?: number;
+  secret: string;
+}): string {
+  const month = new Date(input.now ?? Date.now()).toISOString().slice(0, 7);
+  return deriveUuid(input.secret, "anonymous", `${month}|${input.ip ?? ""}|${input.userAgent ?? ""}`);
+}
+
+/** The server-side visitor id: derived from the opt-in visitor-id cookie when present, otherwise cookieless. */
+export function resolveVisitorId(input: {
+  optInVisitorId?: string | null;
+  ip?: string | null;
+  userAgent?: string | null;
+  now?: number;
+  secret: string;
+}): string {
+  if (input.optInVisitorId && validUuid(input.optInVisitorId)) {
+    return deriveUuid(input.secret, "optin", input.optInVisitorId.toLowerCase());
+  }
+  return anonymousVisitorId(input);
 }
 
 function normalizeCountry(value: string | null | undefined): string {
@@ -207,22 +250,24 @@ function mergePeople(db: Db, source: string, target: string, now: number): void 
   if (source === target) return;
   db.exec("BEGIN IMMEDIATE");
   try {
-    const sourceRow = db.prepare("SELECT created_at, last_seen FROM person WHERE id = ?").get(source) as { created_at: number; last_seen: number } | undefined;
-    const targetRow = db.prepare("SELECT created_at, last_seen FROM person WHERE id = ?").get(target) as { created_at: number; last_seen: number } | undefined;
+    const sourceRow = db.prepare("SELECT created_at, last_seen, stage FROM person WHERE id = ?").get(source) as { created_at: number; last_seen: number; stage: string } | undefined;
+    const targetRow = db.prepare("SELECT created_at, last_seen, stage FROM person WHERE id = ?").get(target) as { created_at: number; last_seen: number; stage: string } | undefined;
     if (!sourceRow || !targetRow) {
       db.exec("ROLLBACK");
       return;
     }
     db.prepare("UPDATE visitor SET person_id = ? WHERE person_id = ?").run(target, source);
+    db.prepare("UPDATE person_note SET person_id = ? WHERE person_id = ?").run(target, source);
     const identities = db.prepare("SELECT id, kind, value FROM identity WHERE person_id = ?").all(source) as { id: number; kind: string; value: string }[];
     for (const identity of identities) {
       const conflict = db.prepare("SELECT id FROM identity WHERE kind = ? AND value = ?").get(identity.kind, identity.value) as { id: number } | undefined;
       if (conflict) db.prepare("DELETE FROM identity WHERE id = ?").run(identity.id);
       else db.prepare("UPDATE identity SET person_id = ? WHERE id = ?").run(target, identity.id);
     }
-    db.prepare("UPDATE person SET created_at = ?, last_seen = ? WHERE id = ?").run(
+    db.prepare("UPDATE person SET created_at = ?, last_seen = ?, stage = ? WHERE id = ?").run(
       Math.min(sourceRow.created_at, targetRow.created_at),
       Math.max(sourceRow.last_seen, targetRow.last_seen, now),
+      targetRow.stage || sourceRow.stage,
       target
     );
     db.prepare("DELETE FROM person WHERE id = ?").run(source);
@@ -231,6 +276,15 @@ function mergePeople(db: Db, source: string, target: string, now: number): void 
     db.exec("ROLLBACK");
     throw error;
   }
+}
+
+function mergeRememberedVisitor(db: Db, anonymousId: string, optInId: string, optInWasExisting: boolean, now: number): void {
+  if (anonymousId === optInId) return;
+  const anon = getVisitor(db, anonymousId);
+  const optIn = getVisitor(db, optInId);
+  if (!anon || !optIn || anon.person_id === optIn.person_id) return;
+  if (optInWasExisting) mergePeople(db, anon.person_id, optIn.person_id, now);
+  else mergePeople(db, optIn.person_id, anon.person_id, now);
 }
 
 function linkIdentity(db: Db, visitorId: string, kind: string, value: string, now: number): void {
@@ -254,22 +308,24 @@ export function recordTrack(db: Db, input: TrackInput, context: TrackContext = {
 
   const requestedId = validUuid(context.visitorId) ? context.visitorId!.toLowerCase() : null;
   let visitor = requestedId ? getVisitor(db, requestedId) : undefined;
-  let setVisitorCookie = false;
+  const visitorWasExisting = !!visitor;
 
   if (meta.bot) {
-    return { visitorId: visitor?.id ?? null, setVisitorCookie: false, stored: false, bot: true };
+    return { visitorId: visitor?.id ?? null, stored: false, bot: true };
   }
 
   if (!visitor) {
     visitor = createPersonAndVisitor(db, now, meta, input, country, requestedId ?? undefined);
-    setVisitorCookie = true;
   } else {
     touchVisitor(db, visitor, now, meta, input, country);
   }
 
   if (input.t === "identify") {
     if (input.email) linkIdentity(db, visitor.id, "email", input.email.trim().toLowerCase(), now);
-    return { visitorId: visitor.id, setVisitorCookie, stored: false };
+    if (input.remember && validUuid(context.anonymousVisitorId) && validUuid(visitor.id)) {
+      mergeRememberedVisitor(db, context.anonymousVisitorId!.toLowerCase(), visitor.id, visitorWasExisting, now);
+    }
+    return { visitorId: visitor.id, stored: false };
   }
 
   const selfHost = (() => {
@@ -306,7 +362,7 @@ export function recordTrack(db: Db, input: TrackInput, context: TrackContext = {
   } else {
     visitId = randomUUID();
     db.prepare(
-      "INSERT INTO visit (id, visitor_id, started_at, last_at, entry_path, exit_path, referrer_domain, utm_source, utm_medium, utm_campaign, country, pageviews, events) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+      "INSERT INTO visit (id, visitor_id, started_at, last_at, entry_path, exit_path, referrer_domain, utm_source, utm_medium, utm_campaign, country, pageviews, events, traits) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     ).run(
       visitId,
       visitor.id,
@@ -320,7 +376,8 @@ export function recordTrack(db: Db, input: TrackInput, context: TrackContext = {
       input.utm?.campaign ?? "",
       country || visitor.country,
       input.t === "pageview" ? 1 : 0,
-      input.t === "event" ? 1 : 0
+      input.t === "event" ? 1 : 0,
+      JSON.stringify(input.traits ?? {})
     );
   }
 
@@ -339,5 +396,5 @@ export function recordTrack(db: Db, input: TrackInput, context: TrackContext = {
   );
   db.prepare("UPDATE person SET last_seen = ? WHERE id = ? AND last_seen < ?").run(now, visitor.person_id, now);
 
-  return { visitorId: visitor.id, setVisitorCookie, stored: true };
+  return { visitorId: visitor.id, stored: true };
 }

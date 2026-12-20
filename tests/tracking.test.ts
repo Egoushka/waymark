@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { openDb } from "../src/lib/db";
-import { parseTrackInput, recordTrack } from "../src/lib/tracking";
+import { anonymousVisitorId, parseTrackInput, recordTrack, resolveVisitorId } from "../src/lib/tracking";
 import { getEventSummary, getOverview, getPeople, getPerson } from "../src/lib/queries";
 
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15";
@@ -12,16 +12,36 @@ test("parses and rejects input", () => {
   assert.equal(parseTrackInput({ t: "event", n: "bad name!" }).ok, false);
   assert.equal(parseTrackInput({ t: "pageview", p: "//evil.test" }).ok, false);
   assert.equal(parseTrackInput({ t: "identify", email: "not-an-email" }).ok, false);
+  assert.equal(parseTrackInput({ t: "identify", remember: true }).ok, true);
+  assert.equal(parseTrackInput({ t: "identify" }).ok, false);
+});
+
+test("cookieless visitor id is a monthly HMAC and opt-in cookie wins", () => {
+  const uuid = "12345678-1234-1234-1234-123456789abc";
+  const dec = Date.UTC(2026, 11, 5);
+  const jan = Date.UTC(2027, 0, 5);
+  const a = resolveVisitorId({ ip: "203.0.113.7", userAgent: UA, now: dec, secret: "secret" });
+  const b = resolveVisitorId({ ip: "203.0.113.7", userAgent: UA, now: dec + 86400000, secret: "secret" });
+  const c = resolveVisitorId({ ip: "203.0.113.7", userAgent: UA, now: jan, secret: "secret" });
+  const otherIp = resolveVisitorId({ ip: "203.0.113.8", userAgent: UA, now: dec, secret: "secret" });
+  assert.equal(a, b);
+  assert.notEqual(a, c);
+  assert.notEqual(a, otherIp);
+  assert.match(a, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+  assert.equal(a, anonymousVisitorId({ ip: "203.0.113.7", userAgent: UA, now: dec, secret: "secret" }));
+  const opt = resolveVisitorId({ optInVisitorId: uuid, ip: "203.0.113.7", userAgent: UA, now: dec, secret: "secret" });
+  const optLater = resolveVisitorId({ optInVisitorId: uuid, ip: "198.51.100.4", userAgent: "other", now: jan, secret: "secret" });
+  assert.equal(opt, optLater);
+  assert.notEqual(opt, a);
+  assert.notEqual(resolveVisitorId({ optInVisitorId: "not-a-uuid", ip: "203.0.113.7", userAgent: UA, now: dec, secret: "secret" }), opt);
 });
 
 test("visitor stays the same across pageviews and gets one visit", () => {
   const db = openDb(":memory:");
   const first = recordTrack(db, { t: "pageview", p: "/", title: "Home" }, { userAgent: UA, now: 1_000_000 });
   assert.equal(first.stored, true);
-  assert.equal(first.setVisitorCookie, true);
   const second = recordTrack(db, { t: "event", n: "subscribe-sent", p: "/", props: { from: "footer" } }, { visitorId: first.visitorId, userAgent: UA, now: 1_060_000 });
   assert.equal(second.visitorId, first.visitorId);
-  assert.equal(second.setVisitorCookie, false);
   const people = getPeople(db);
   assert.equal(people.length, 1);
   assert.equal(people[0].visits, 1);
@@ -46,6 +66,38 @@ test("email identify merges two browsers into one person", () => {
   assert.equal(people[0].devices, 2);
   const detail = getPerson(db, people[0].id);
   assert.equal(detail?.visits.length, 2);
+  db.close();
+});
+
+test("remember joins the cookieless visitor to the opt-in cookie without losing notes or stage", () => {
+  const db = openDb(":memory:");
+  const anonId = "11111111-1111-1111-1111-111111111111";
+  const optInId = "22222222-2222-2222-2222-222222222222";
+  recordTrack(db, { t: "pageview", p: "/postbox/" }, { visitorId: anonId, userAgent: UA, now: 1_000_000 });
+  const person = getPeople(db)[0];
+  db.prepare("UPDATE person SET stage = ? WHERE id = ?").run("waitlist", person.id);
+  db.prepare("INSERT INTO person_note (person_id, body, created_at) VALUES (?, ?, ?)").run(person.id, "Met at a meetup", 1_001_000);
+  recordTrack(db, { t: "identify", remember: true }, { visitorId: optInId, anonymousVisitorId: anonId, userAgent: UA, now: 1_060_000 });
+  const people = getPeople(db);
+  assert.equal(people.length, 1);
+  assert.equal(people[0].stage, "waitlist");
+  assert.equal(people[0].devices, 2);
+  const detail = getPerson(db, people[0].id);
+  assert.equal(detail?.notes[0]?.body, "Met at a meetup");
+  db.close();
+});
+
+test("traits are stored on the visit, not as an event", () => {
+  const db = openDb(":memory:");
+  const id = "33333333-3333-3333-3333-333333333333";
+  recordTrack(
+    db,
+    { t: "pageview", p: "/", traits: { tz: "Europe/Kyiv", scheme: "dark", vw: 1300, net: "4g" } },
+    { visitorId: id, userAgent: UA, now: 1_000_000 }
+  );
+  const row = db.prepare("SELECT traits FROM visit LIMIT 1").get() as { traits: string };
+  assert.deepEqual(JSON.parse(row.traits), { tz: "Europe/Kyiv", scheme: "dark", vw: 1300, net: "4g" });
+  assert.equal(getPeople(db)[0].events, 0);
   db.close();
 });
 
