@@ -1,0 +1,53 @@
+# Waymark roadmap
+
+Waymark is the open-source site console for hrabovskyi.online. It replaces Umami and the private admin app with one self-hosted place for analytics, people, business signals, content and site checks.
+
+## What the site uses today
+
+| Need | Today | Waymark slice |
+|---|---|---|
+| Analytics | Umami | **Built:** own script, `/api/track`, SQLite, Overview, People, Events, owner exclusion |
+| Forms and demand | Listmonk forms plus Umami events | **Built:** Business page and MCP tool read waitlist/newsletter/Mira events and price answers |
+| Content | Markdown in `content/posts`, `content/drafts`, `content/docs` | **Built:** read-only Content inventory; edit and publish planned |
+| Deploy and health | `/status.json`, sitemap, feed, robots, Pagefind | **Built:** Site page and MCP `site_health` |
+| Search | Pagefind | Keep |
+| Comments | Remark42 | Keep |
+| Agent access | none | **Built:** read-only MCP at `/api/mcp` |
+
+## Why not reuse an existing analytics product
+
+- **Umami**: cookieless monthly hashes duplicate returning visitors and the UI is too basic.
+- **OpenPanel / PostHog / Rybbit**: good profiles and funnels, but ClickHouse/Kafka/Redis stacks are too heavy for one small box.
+- **Matomo / Countly**: mature identity and funnels, but PHP/MariaDB or MongoDB plus old UI, with key features behind paid plugins or licences.
+
+The data volume is small (tens of human visitors a week, one box). One SQLite file and a Node service cover it without cloud or ad-tech.
+
+## Identity and privacy
+
+- First-party only. No third-party scripts, no cloud, no raw IP addresses stored.
+- `wm_vid`: random visitor id, HttpOnly, 13 months.
+- `wm_session`: signed owner session, dashboard host only.
+- `wm_owner`: signed owner marker set at login; ingest drops events carrying it.
+- Email links merge two browsers into one person only when a form calls `waymark.identify(email)`.
+- Bots are dropped at ingest.
+- Public privacy page must describe these cookies and identity links before the tracker replaces Umami.
+
+## Slice order
+
+1. **Core analytics** (built): tracker, ingest, people, events, owner exclusion.
+2. **Business** (built): waitlist funnels by product, price answers, newsletter funnel, identified leads.
+3. **Content inventory** (built): mounted site repo, posts/drafts/docs.
+4. **Site operations** (built): live probes and deploy state.
+5. **MCP** (built): read-only tools for all of the above.
+6. **Site integration**: send `/track.js` and `/api/track` from hrabovskyi.online, call `waymark.identify(email)` on form success, add visible Analytics entry to the footer, update privacy page, run beside Umami for a short window.
+7. **Content editing**: Markdown editor with preview, validation and publish through a pull request. No direct write to the live tree.
+8. **Guarded write tools**: replies and publishing that require human approval; read tools stay the default.
+9. **Site redo**: rebuild hrabovskyi.online from the same content, with Waymark as the first-party data layer and the footer as a visible entrance.
+10. **Retire Umami**: export/keep history if useful, then remove the Umami stack, reader secrets and old cockpit Umami source.
+
+## Deploy shape
+
+- Public app behind the owner login; optional Pocket ID in front on the lab host.
+- Ingest must be same-origin through the main site, so `wm_owner` on the apex domain can exclude the owner from tracking.
+- One persistent volume for `/data/waymark.db`; mount the site repo read-only for Content.
+- No ClickHouse, Redis, Kafka or cloud dependency.

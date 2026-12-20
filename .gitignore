@@ -1,0 +1,14 @@
+node_modules
+.next
+out
+data
+cache
+*.db
+*.db-shm
+*.db-wal
+.env
+.env.*
+!.env.example
+next-env.d.ts
+tsconfig.tsbuildinfo
+.DS_Store

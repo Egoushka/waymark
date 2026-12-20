@@ -1,0 +1,137 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-text: var(--brand-text);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-caution: var(--caution);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-bricolage), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --background: oklch(0.165 0.008 255);
+  --foreground: oklch(0.955 0.004 255);
+  --card: oklch(0.19 0.008 255);
+  --card-foreground: oklch(0.955 0.004 255);
+  --muted: oklch(0.225 0.009 255);
+  --muted-foreground: oklch(0.79 0.008 255);
+  --accent: oklch(0.255 0.01 255);
+  --accent-foreground: oklch(0.955 0.004 255);
+  --border: oklch(0.32 0.012 255);
+  --input: oklch(0.58 0.012 255);
+  --ring: oklch(0.74 0.14 165);
+  --brand: oklch(0.74 0.14 165);
+  --brand-foreground: oklch(0.165 0.008 255);
+  --brand-text: oklch(0.82 0.11 165);
+  --success: oklch(0.78 0.15 152);
+  --warning: oklch(0.82 0.13 80);
+  --info: oklch(0.76 0.12 250);
+  --caution: oklch(0.74 0.15 25);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --background: oklch(0.992 0.002 255);
+    --foreground: oklch(0.21 0.012 255);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.21 0.012 255);
+    --muted: oklch(0.96 0.004 255);
+    --muted-foreground: oklch(0.47 0.012 255);
+    --accent: oklch(0.94 0.006 255);
+    --accent-foreground: oklch(0.21 0.012 255);
+    --border: oklch(0.88 0.008 255);
+    --input: oklch(0.58 0.012 255);
+    --ring: oklch(0.52 0.16 165);
+    --brand: oklch(0.52 0.16 165);
+    --brand-foreground: oklch(0.992 0.002 255);
+    --brand-text: oklch(0.47 0.15 165);
+    --success: oklch(0.5 0.14 152);
+    --warning: oklch(0.55 0.12 80);
+    --info: oklch(0.5 0.12 250);
+    --caution: oklch(0.52 0.15 25);
+  }
+}
+
+* {
+  border-color: var(--border);
+}
+
+html {
+  min-width: 320px;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "cv11", "ss01";
+}
+
+a,
+button,
+input {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--brand) 28%, transparent);
+}
+
+.wm-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--border) 35%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--border) 35%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.wm-bar {
+  width: var(--w, 0%);
+}
+
+.wm-table th {
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.wm-table tbody tr {
+  transition: background-color 120ms ease;
+}
+
+.wm-table tbody tr:hover {
+  background: color-mix(in oklab, var(--accent) 55%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
