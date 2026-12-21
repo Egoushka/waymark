@@ -135,7 +135,7 @@ a {
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
+  scrollbar-color: var(--faint) transparent;
 }
 
 code,
