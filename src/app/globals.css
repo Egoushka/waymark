@@ -1,3 +1,4 @@
+/* Hallmark · shape: app screen (analytics workbench: grouped nav rail, filter strip, metric rail, trend chart, breakdown grid) · posture: committed · nav: 216px rail on desktop, horizontal scroll strip under 1024px · footer: none · theme: custom (deep slate console, amber accent, DESIGN.md tokens) */
 @import "tailwindcss";
 
 @theme inline {
@@ -5,16 +6,25 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-faint: var(--faint);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
   --color-brand-text: var(--brand-text);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-info: var(--info);
@@ -26,52 +36,73 @@
 
 :root {
   color-scheme: dark;
-  --background: oklch(0.165 0.008 255);
-  --foreground: oklch(0.955 0.004 255);
-  --card: oklch(0.19 0.008 255);
-  --card-foreground: oklch(0.955 0.004 255);
-  --muted: oklch(0.225 0.009 255);
-  --muted-foreground: oklch(0.79 0.008 255);
-  --accent: oklch(0.255 0.01 255);
-  --accent-foreground: oklch(0.955 0.004 255);
-  --border: oklch(0.32 0.012 255);
-  --input: oklch(0.58 0.012 255);
-  --ring: oklch(0.74 0.14 165);
-  --brand: oklch(0.74 0.14 165);
-  --brand-foreground: oklch(0.165 0.008 255);
-  --brand-text: oklch(0.82 0.11 165);
-  --success: oklch(0.78 0.15 152);
-  --warning: oklch(0.82 0.13 80);
-  --info: oklch(0.76 0.12 250);
-  --caution: oklch(0.74 0.15 25);
+  --background: oklch(0.135 0.012 262);
+  --foreground: oklch(0.965 0.005 255);
+  --surface: oklch(0.165 0.013 262);
+  --card: oklch(0.185 0.014 262);
+  --card-foreground: oklch(0.965 0.005 255);
+  --surface-2: oklch(0.225 0.016 262);
+  --muted: oklch(0.225 0.014 262);
+  --muted-foreground: oklch(0.76 0.012 255);
+  --faint: oklch(0.70 0.012 255);
+  --shadow-color: oklch(0.08 0.01 262 / 0.45);
+  --accent: oklch(0.25 0.018 262);
+  --accent-foreground: oklch(0.965 0.005 255);
+  --border: oklch(0.30 0.015 260);
+  --border-strong: oklch(0.38 0.018 260);
+  --input: oklch(0.44 0.018 260);
+  --ring: oklch(0.80 0.15 70);
+  --brand: oklch(0.80 0.15 70);
+  --brand-foreground: oklch(0.17 0.015 70);
+  --brand-text: oklch(0.86 0.12 75);
+  --series-1: oklch(0.80 0.15 70);
+  --series-2: oklch(0.72 0.06 235);
+  --series-3: oklch(0.74 0.14 300);
+  --positive: oklch(0.80 0.15 155);
+  --negative: oklch(0.70 0.19 25);
+  --success: oklch(0.80 0.15 155);
+  --warning: oklch(0.84 0.14 85);
+  --info: oklch(0.75 0.12 235);
+  --caution: oklch(0.70 0.19 25);
 }
 
 @media (prefers-color-scheme: light) {
   :root {
     color-scheme: light;
-    --background: oklch(0.992 0.002 255);
-    --foreground: oklch(0.21 0.012 255);
+    --background: oklch(0.985 0.004 80);
+    --foreground: oklch(0.20 0.015 262);
+    --surface: oklch(0.97 0.004 80);
     --card: oklch(1 0 0);
-    --card-foreground: oklch(0.21 0.012 255);
-    --muted: oklch(0.96 0.004 255);
-    --muted-foreground: oklch(0.47 0.012 255);
-    --accent: oklch(0.94 0.006 255);
-    --accent-foreground: oklch(0.21 0.012 255);
-    --border: oklch(0.88 0.008 255);
-    --input: oklch(0.58 0.012 255);
-    --ring: oklch(0.52 0.16 165);
-    --brand: oklch(0.52 0.16 165);
-    --brand-foreground: oklch(0.992 0.002 255);
-    --brand-text: oklch(0.47 0.15 165);
-    --success: oklch(0.5 0.14 152);
-    --warning: oklch(0.55 0.12 80);
-    --info: oklch(0.5 0.12 250);
-    --caution: oklch(0.52 0.15 25);
+    --card-foreground: oklch(0.20 0.015 262);
+    --surface-2: oklch(0.95 0.006 80);
+    --muted: oklch(0.95 0.005 80);
+    --muted-foreground: oklch(0.43 0.015 260);
+    --faint: oklch(0.48 0.015 260);
+    --shadow-color: oklch(0.25 0.015 262 / 0.18);
+    --accent: oklch(0.93 0.008 80);
+    --accent-foreground: oklch(0.20 0.015 262);
+    --border: oklch(0.88 0.01 80);
+    --border-strong: oklch(0.78 0.012 80);
+    --input: oklch(0.60 0.014 260);
+    --ring: oklch(0.52 0.15 55);
+    --brand: oklch(0.52 0.15 55);
+    --brand-foreground: oklch(0.99 0.005 80);
+    --brand-text: oklch(0.45 0.14 52);
+    --series-1: oklch(0.58 0.16 58);
+    --series-2: oklch(0.56 0.07 240);
+    --series-3: oklch(0.52 0.16 300);
+    --positive: oklch(0.48 0.14 152);
+    --negative: oklch(0.52 0.18 25);
+    --success: oklch(0.48 0.14 152);
+    --warning: oklch(0.55 0.13 75);
+    --info: oklch(0.47 0.14 240);
+    --caution: oklch(0.52 0.18 25);
   }
 }
 
-* {
-  border-color: var(--border);
+html,
+body {
+  overflow-x: clip;
 }
 
 html {
@@ -82,15 +113,15 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-feature-settings: "cv11", "ss01";
 }
 
-a,
-button,
-input {
-  font: inherit;
+a {
+  text-underline-offset: 3px;
 }
 
 :focus-visible {
@@ -99,14 +130,26 @@ input {
 }
 
 ::selection {
-  background: color-mix(in oklab, var(--brand) 28%, transparent);
+  background: color-mix(in oklab, var(--brand) 30%, transparent);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+code,
+pre,
+kbd,
+samp {
+  font-family: var(--font-mono);
 }
 
 .wm-grid {
   background-image:
-    linear-gradient(to right, color-mix(in oklab, var(--border) 35%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in oklab, var(--border) 35%, transparent) 1px, transparent 1px);
-  background-size: 28px 28px;
+    linear-gradient(to right, color-mix(in oklab, var(--border) 32%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--border) 32%, transparent) 1px, transparent 1px);
+  background-size: 32px 32px;
 }
 
 .wm-bar {
@@ -115,7 +158,8 @@ input {
 
 .wm-table th {
   font-weight: 500;
-  color: var(--muted-foreground);
+  color: var(--faint);
+  white-space: nowrap;
 }
 
 .wm-table tbody tr {
@@ -123,7 +167,84 @@ input {
 }
 
 .wm-table tbody tr:hover {
-  background: color-mix(in oklab, var(--accent) 55%, transparent);
+  background: color-mix(in oklab, var(--accent) 60%, transparent);
+}
+
+.wm-table td {
+  vertical-align: middle;
+}
+
+.wm-control {
+  height: 2.25rem;
+  width: 100%;
+  border-radius: 0.375rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+  padding: 0 0.75rem;
+  font-size: 0.8125rem;
+  color: var(--foreground);
+}
+
+.wm-control:hover {
+  border-color: var(--border-strong);
+}
+
+.wm-control:focus-visible {
+  border-color: var(--brand);
+  outline: 2px solid color-mix(in oklab, var(--brand) 45%, transparent);
+  outline-offset: 1px;
+}
+
+.wm-control::placeholder {
+  color: var(--faint);
+}
+
+.wm-search {
+  padding-left: 2.25rem;
+}
+
+.wm-button {
+  display: inline-flex;
+  height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.375rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  padding: 0 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.wm-button:hover {
+  border-color: var(--border-strong);
+  color: var(--foreground);
+}
+
+.wm-button-primary {
+  border-color: color-mix(in oklab, var(--brand) 70%, black);
+  background: linear-gradient(to bottom, color-mix(in oklab, var(--brand) 92%, white 8%), var(--brand));
+  color: var(--brand-foreground);
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 color-mix(in oklab, white 30%, transparent), 0 1px 2px var(--shadow-color);
+}
+
+.wm-button-primary:hover {
+  background: color-mix(in oklab, var(--brand) 90%, white 10%);
+  color: var(--brand-foreground);
+}
+
+.wm-button-primary:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 2px var(--shadow-color);
+}
+
+.wm-scroll-x {
+  overflow-x: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -38,8 +38,22 @@ test("cookieless visitor id is a monthly HMAC and opt-in cookie wins", () => {
 
 test("visitor stays the same across pageviews and gets one visit", () => {
   const db = openDb(":memory:");
-  const first = recordTrack(db, { t: "pageview", p: "/", title: "Home" }, { userAgent: UA, now: 1_000_000 });
+  const first = recordTrack(
+    db,
+    { t: "pageview", p: "/", title: "Home", r: "https://news.ycombinator.com/item?id=1", utm: { source: "hn", medium: "social", campaign: "launch" } },
+    { userAgent: UA, now: 1_000_000 }
+  );
   assert.equal(first.stored, true);
+  const visit = db.prepare("SELECT referrer_domain, utm_source, utm_medium, utm_campaign FROM visit LIMIT 1").get() as {
+    referrer_domain: string;
+    utm_source: string;
+    utm_medium: string;
+    utm_campaign: string;
+  };
+  assert.equal(visit.referrer_domain, "news.ycombinator.com");
+  assert.equal(visit.utm_source, "hn");
+  assert.equal(visit.utm_medium, "social");
+  assert.equal(visit.utm_campaign, "launch");
   const second = recordTrack(db, { t: "event", n: "subscribe-sent", p: "/", props: { from: "footer" } }, { visitorId: first.visitorId, userAgent: UA, now: 1_060_000 });
   assert.equal(second.visitorId, first.visitorId);
   const people = getPeople(db);
@@ -50,6 +64,20 @@ test("visitor stays the same across pageviews and gets one visit", () => {
   const events = getEventSummary(db, 30, 1_060_000);
   assert.equal(events.summary[0].name, "subscribe-sent");
   assert.equal(events.summary[0].count, 1);
+  db.close();
+});
+
+test("self-referrals stay empty after the configured site origin", () => {
+  const db = openDb(":memory:");
+  process.env.SITE_ORIGIN = "https://hrabovskyi.online";
+  const tracked = recordTrack(
+    db,
+    { t: "pageview", p: "/", r: "https://hrabovskyi.online/blog/" },
+    { userAgent: UA, now: 1_000_000 }
+  );
+  assert.equal(tracked.stored, true);
+  assert.equal((db.prepare("SELECT referrer_domain FROM visit LIMIT 1").get() as { referrer_domain: string }).referrer_domain, "");
+  delete process.env.SITE_ORIGIN;
   db.close();
 });
 

@@ -17,11 +17,11 @@ export function CopySnippet({ value }: { value: string }) {
 
   return (
     <div className="flex items-start gap-2 rounded-md border border-border bg-background/50 p-3">
-      <code className="min-w-0 flex-1 whitespace-pre-wrap break-all font-mono text-[11px] leading-5 text-foreground">{value}</code>
+      <code className="min-w-0 flex-1 whitespace-pre-wrap break-all text-xs leading-5 text-foreground">{value}</code>
       <button
         type="button"
         onClick={copy}
-        className="shrink-0 cursor-pointer rounded border border-border px-2 py-1 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+        className="shrink-0 cursor-pointer rounded border border-border px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
       >
         {copied ? "Copied" : "Copy"}
       </button>
