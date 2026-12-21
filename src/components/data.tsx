@@ -6,6 +6,7 @@ import { formatClock, formatDateTime, formatNumber, formatRelative } from "@/lib
 export function BarList({
   rows,
   unit,
+  // derive: ranked list default; eight bars fit the top-pages/actions panels without scroll
   limit = 8,
   link,
 }: {
@@ -57,6 +58,7 @@ export function BarList({
 
 export function BareList({
   rows,
+  // derive: secondary breakdown default; six rows match the three-column summary strip
   limit = 6,
   link,
   showShare = true,

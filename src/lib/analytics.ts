@@ -445,6 +445,7 @@ function visitBreakdown(
   filters: AnalyticsFilters,
   keyExpr: string,
   total: number,
+  // derive: visit breakdown cap; top ten covers the head of every dimension shown in reports
   limit = 10,
   extra: string[] = [],
   extraParams: Bind[] = []
@@ -466,6 +467,7 @@ function eventBreakdown(
   filters: AnalyticsFilters,
   keyExpr: string,
   total: number,
+  // derive: event breakdown cap; top ten covers the head of every dimension shown in reports
   limit = 10,
   extra: string[] = [],
   extraParams: Bind[] = []
@@ -525,6 +527,7 @@ export type ActivityRow = {
   source: string;
 };
 
+// derive: default activity feed length; twenty rows fills a full-width recent-activity panel
 export function getActivityRows(db: Db, window: TimeWindow, filters: AnalyticsFilters, limit = 20): ActivityRow[] {
   const ew = eventWhere(window, filters);
   return db
@@ -804,6 +807,7 @@ export function getVisits(
   db: Db,
   range: RangeSpec,
   filters: AnalyticsFilters,
+  // derive: visits report default page; 100 rows is the report page size; callers pass explicit pages/export caps
   limit = 100,
   offset = 0
 ): { total: number; rows: VisitRow[] } {

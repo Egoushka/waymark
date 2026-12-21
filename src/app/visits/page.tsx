@@ -22,6 +22,7 @@ import { requireOwner } from "@/lib/session";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Visits" };
 
+// derive: one visits table page; 50 rows covers a busy week while keeping the table scannable
 const PAGE_SIZE = 50;
 
 export default async function VisitsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
