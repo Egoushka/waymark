@@ -2,11 +2,13 @@
 
 Waymark is the open-source site console for hrabovskyi.online. It replaces Umami and the private admin app with one self-hosted place for analytics, people, business signals, content and site checks.
 
+Current: v0.2 adds the analytics workbench (timezone-aware ranges, filters, period comparison, heatmap, Pages, Visits, Funnels, Live, event detail, CSV export, recording status and expanded MCP read tools) and a dark/light console redesign documented in [DESIGN.md](DESIGN.md).
+
 ## What the site uses today
 
 | Need | Today | Waymark slice |
 |---|---|---|
-| Analytics | Umami | **Built:** own script, `/api/track`, SQLite, Overview, People, Events, owner exclusion |
+| Analytics | Umami | **Built:** own script, `/api/track`, SQLite, Overview, Live, Pages, Visits, Funnels, Events, People, filters, comparison, heatmap, recording health, CSV export, owner exclusion |
 | Forms and demand | Listmonk forms plus Umami events | **Built:** Business page and MCP tool read waitlist/newsletter/Mira events and price answers |
 | Content | Markdown in `content/posts`, `content/drafts`, `content/docs` | **Built:** read-only Content inventory; edit and publish planned |
 | Deploy and health | `/status.json`, sitemap, feed, robots, Pagefind | **Built:** Site page and MCP `site_health` |
@@ -34,7 +36,7 @@ The data volume is small (tens of human visitors a week, one box). One SQLite fi
 
 ## Slice order
 
-1. **Core analytics** (built): tracker, ingest, people, events, owner exclusion.
+1. **Core analytics** (built; v0.2 workbench): tracker, ingest, people, events, owner exclusion, timezone ranges, filters, comparison, heatmap, Pages, Visits, custom Funnels, Live, CSV export, recording status, expanded MCP reads and dark/light redesign.
 2. **Business** (built): waitlist funnels by product, price answers, newsletter funnel, identified leads.
 3. **Content inventory** (built): mounted site repo, posts/drafts/docs.
 4. **Site operations** (built): live probes and deploy state.

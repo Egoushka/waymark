@@ -1,3 +1,20 @@
+import {
+  getBreakdowns,
+  getEventDetail,
+  getLiveSnapshot,
+  getPageDetail,
+  getPagesReport,
+  getRange,
+  getRecordingStatus,
+  getVisitDetail,
+  getVisits,
+  parseDays,
+  parseFilters,
+  parseFunnelSteps,
+  runFunnel,
+  siteTimeZone,
+  type AnalyticsFilters,
+} from "./analytics";
 import { getBusinessOverview } from "./business";
 import { getDb } from "./db";
 import { siteRepoPath, sitePublicUrl } from "./env";
@@ -18,11 +35,36 @@ export type McpOptions = {
   canWrite?: boolean;
 };
 
+const FILTER_PROPERTIES = {
+  path: { type: "string", description: "Exact page path, e.g. /postbox/" },
+  source: { type: "string", description: "Referrer domain, or Direct" },
+  device: { type: "string", description: "desktop, mobile, tablet or laptop" },
+  browser: { type: "string" },
+  os: { type: "string" },
+  country: { type: "string", description: "Country code, e.g. UA" },
+  event: { type: "string", description: "Tracked event name" },
+  utm: { type: "string", description: "utm_source value" },
+  identified: { type: "string", enum: ["yes", "no"], description: "Only people with or without an email" },
+} as const;
+
+const NON_PATH_FILTERS = {
+  source: FILTER_PROPERTIES.source,
+  device: FILTER_PROPERTIES.device,
+  browser: FILTER_PROPERTIES.browser,
+  os: FILTER_PROPERTIES.os,
+  country: FILTER_PROPERTIES.country,
+  event: FILTER_PROPERTIES.event,
+  utm: FILTER_PROPERTIES.utm,
+  identified: FILTER_PROPERTIES.identified,
+} as const;
+
+const DAYS_PROPERTY = { type: "number", enum: [1, 7, 30, 90, 365], description: "1 is today in SITE_TIMEZONE" } as const;
+
 const TOOLS = [
   {
     name: "overview",
     description: "Site analytics overview: people, visits, pageviews, actions, bounce rate, top pages and sources.",
-    inputSchema: { type: "object", properties: { days: { type: "number", enum: [7, 30, 90] } } },
+    inputSchema: { type: "object", properties: { days: { type: "number", enum: [1, 7, 30, 90, 365] } } },
     readOnly: true,
   },
   {
@@ -40,7 +82,7 @@ const TOOLS = [
   {
     name: "list_events",
     description: "Event counts and recent tracked actions.",
-    inputSchema: { type: "object", properties: { days: { type: "number", enum: [7, 30, 90] } } },
+    inputSchema: { type: "object", properties: { days: DAYS_PROPERTY } },
     readOnly: true,
   },
   {
@@ -62,6 +104,65 @@ const TOOLS = [
     name: "site_health",
     description: "Live checks of the public site, status feed, sitemap, feed, robots and search index.",
     inputSchema: { type: "object", properties: {} },
+    readOnly: true,
+  },
+  {
+    name: "recording_status",
+    description: "Whether ingest is recording: last event, events today and in the last 24h, active visitors.",
+    inputSchema: { type: "object", properties: {} },
+    readOnly: true,
+  },
+  {
+    name: "breakdowns",
+    description: "Analytics breakdowns for a period and optional filters: sources, pages, devices, browsers, OS, countries, entry/exit pages, campaigns and events.",
+    inputSchema: { type: "object", properties: { days: DAYS_PROPERTY, ...FILTER_PROPERTIES } },
+    readOnly: true,
+  },
+  {
+    name: "list_pages",
+    description: "Page report with views, people, entries, exits, actions and share.",
+    inputSchema: { type: "object", properties: { days: DAYS_PROPERTY, ...FILTER_PROPERTIES } },
+    readOnly: true,
+  },
+  {
+    name: "page_detail",
+    description: "One page's trend, breakdowns, actions, recent activity and top people.",
+    inputSchema: { type: "object", properties: { path: { type: "string" }, days: DAYS_PROPERTY, ...NON_PATH_FILTERS }, required: ["path"] },
+    readOnly: true,
+  },
+  {
+    name: "list_visits",
+    description: "Visit list: entry and exit path, duration, pageviews, actions, source, device, country and person.",
+    inputSchema: {
+      type: "object",
+      properties: { days: DAYS_PROPERTY, limit: { type: "number" }, offset: { type: "number" }, ...FILTER_PROPERTIES },
+    },
+    readOnly: true,
+  },
+  {
+    name: "get_visit",
+    description: "One visit's ordered event timeline, visitor device, traits and person.",
+    inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+    readOnly: true,
+  },
+  {
+    name: "get_event",
+    description: "One tracked event's trend, property value breakdowns, pages, people and recent occurrences.",
+    inputSchema: { type: "object", properties: { name: { type: "string" }, days: DAYS_PROPERTY, ...FILTER_PROPERTIES }, required: ["name"] },
+    readOnly: true,
+  },
+  {
+    name: "run_funnel",
+    description: "Evaluate an ordered funnel of steps such as page:/postbox/ and event:waitlist-signup, with conversion rates and completed people.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        steps: { type: "array", items: { type: "string" }, description: "Ordered steps: page:/path or event:name" },
+        days: DAYS_PROPERTY,
+        ...FILTER_PROPERTIES,
+      },
+      required: ["steps"],
+    },
     readOnly: true,
   },
   {
@@ -129,8 +230,22 @@ const TOOLS = [
 type Tool = (typeof TOOLS)[number];
 
 function daysFrom(value: unknown): number {
-  const days = Number(value);
-  return [7, 30, 90].includes(days) ? days : 30;
+  return parseDays(value);
+}
+
+function filtersFromArgs(args: Record<string, unknown>): AnalyticsFilters {
+  const params: Record<string, string> = {};
+  for (const key of ["path", "source", "device", "browser", "os", "country", "event", "utm"] as const) {
+    const value = stringArg(args, key);
+    if (value) params[key] = value;
+  }
+  const identified = stringArg(args, "identified");
+  if (identified === "yes" || identified === "no") params.identified = identified;
+  return parseFilters(params);
+}
+
+function rangeFromArgs(args: Record<string, unknown>) {
+  return getRange(parseDays(args.days), Date.now(), siteTimeZone());
 }
 
 function textResult(value: unknown, isError = false) {
@@ -189,6 +304,55 @@ async function callTool(tool: Tool, args: Record<string, unknown>, canWrite: boo
     }
     case "site_health":
       return textResult(await checkSiteHealth(sitePublicUrl()));
+    case "recording_status":
+      return textResult({ recording: getRecordingStatus(db), live: getLiveSnapshot(db) });
+    case "breakdowns": {
+      const range = rangeFromArgs(args);
+      const filters = filtersFromArgs(args);
+      return textResult({
+        range: { days: range.days, from: range.from, to: range.to, tz: range.tz, label: range.label },
+        filters,
+        breakdowns: getBreakdowns(db, range, filters),
+      });
+    }
+    case "list_pages": {
+      const range = rangeFromArgs(args);
+      return textResult({ range: { days: range.days, from: range.from, to: range.to, tz: range.tz }, pages: getPagesReport(db, range, filtersFromArgs(args)) });
+    }
+    case "page_detail": {
+      const path = stringArg(args, "path");
+      if (!path) return textResult("path is required.", true);
+      const range = rangeFromArgs(args);
+      return textResult(getPageDetail(db, path, range, filtersFromArgs(args)));
+    }
+    case "list_visits": {
+      const range = rangeFromArgs(args);
+      const limit = Math.max(1, Math.min(500, Number(args.limit) || 50));
+      const offset = Math.max(0, Number(args.offset) || 0);
+      return textResult(getVisits(db, range, filtersFromArgs(args), limit, offset));
+    }
+    case "get_visit": {
+      const id = stringArg(args, "id");
+      const detail = id ? getVisitDetail(db, id) : null;
+      if (!detail) return textResult(`Visit ${id || "(missing id)"} not found.`, true);
+      return textResult(detail);
+    }
+    case "get_event": {
+      const name = stringArg(args, "name");
+      if (!name) return textResult("name is required.", true);
+      return textResult(getEventDetail(db, name, rangeFromArgs(args), filtersFromArgs(args)));
+    }
+    case "run_funnel": {
+      const rawSteps = Array.isArray(args.steps)
+        ? args.steps.filter((step): step is string => typeof step === "string")
+        : typeof args.steps === "string"
+          ? [args.steps]
+          : [];
+      const steps = parseFunnelSteps(rawSteps);
+      if (steps.length === 0) return textResult("steps must contain at least one page:/path or event:name step.", true);
+      const range = rangeFromArgs(args);
+      return textResult({ range: { days: range.days, from: range.from, to: range.to, tz: range.tz }, ...runFunnel(db, range, filtersFromArgs(args), steps) });
+    }
     case "add_person_note": {
       const personId = stringArg(args, "personId").trim();
       if (!personId) return textResult("personId is required.", true);
@@ -244,7 +408,7 @@ export async function handleMcpRequest(
     return reply({
       protocolVersion: requested || "2025-06-18",
       capabilities: { tools: {} },
-      serverInfo: { name: "waymark", version: "0.1.0" },
+      serverInfo: { name: "waymark", version: "0.2.0" },
       instructions: canWrite
         ? "Read and guarded write access to hrabovskyi.online analytics, people, leads, content and site health. Write tools need confirm: true; create_github_issue writes through ghgate."
         : "Read-only access to hrabovskyi.online analytics, people, leads, content inventory and site health.",

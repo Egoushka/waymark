@@ -16,15 +16,54 @@ export function formatRelative(ts: number, now = Date.now()): string {
   return `${Math.round(months / 12)}y ago`;
 }
 
-export function formatDateTime(ts: number): string {
+export function formatDateTime(ts: number, timeZone = "UTC"): string {
+  const zone = timeZone === "UTC" ? "UTC" : timeZone.replace(/_/g, " ");
   return new Intl.DateTimeFormat("en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-    timeZone: "UTC",
-  }).format(new Date(ts)) + " UTC";
+    timeZone,
+  }).format(new Date(ts)) + ` ${zone}`;
+}
+
+export function formatClock(ts: number, timeZone = "UTC"): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone,
+  }).format(new Date(ts));
+}
+
+export function formatDayLabel(ts: number, timeZone = "UTC"): string {
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone }).format(new Date(ts));
+}
+
+export function formatSigned(value: number): string {
+  if (!Number.isFinite(value)) return "0";
+  const rounded = Math.round(value);
+  return rounded > 0 ? `+${formatNumber(rounded)}` : formatNumber(rounded);
+}
+
+export function formatPercent(value: number, digits = 0): string {
+  if (!Number.isFinite(value)) return "0%";
+  return `${value.toFixed(digits)}%`;
+}
+
+export function formatSeconds(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return "0s";
+  if (seconds < 60) return `${Math.round(seconds)}s`;
+  const minutes = Math.floor(seconds / 60);
+  const rest = Math.round(seconds % 60);
+  if (minutes < 60) return rest > 0 ? `${minutes}m ${rest}s` : `${minutes}m`;
+  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
+
+export function deltaPct(current: number, previous: number): number {
+  if (previous === 0) return current === 0 ? 0 : 100;
+  return ((current - previous) / previous) * 100;
 }
 
 export function formatDay(ts: number): string {

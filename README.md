@@ -6,7 +6,7 @@ No cloud, no ad-tech. Your analytics live in one SQLite file on your server. You
 
 ## Status
 
-Early build. v0.1 is the analytics core: first-party tracker, ingest, persistent visitor identity, owner exclusion, Overview, People, Events, plus Business, Content, Site and MCP slices. See [ROADMAP.md](ROADMAP.md) for the site audit and next slices.
+v0.2 is the analytics workbench: timezone-aware ranges with period comparison, shared filters across reports, weekday/hour activity heatmap, Pages and page detail, Visits and visit detail, custom Funnels, a Live feed, Events and event detail, People and Business demand reports, CSV export, recording health, expanded MCP read tools, and a dark/light console redesign. See [DESIGN.md](DESIGN.md) for the UI system and [ROADMAP.md](ROADMAP.md) for the site audit and next slices.
 
 ## Why
 
@@ -17,10 +17,11 @@ Most privacy-friendly analytics tools count visitors but do not help you underst
 | Slice | What | State |
 |---|---|---|
 | **Core analytics** | `/api/track`, `/track.js`, persistent visitor id, email identity merge, owner exclusion, sessions, Overview, People, person detail, Events | built |
-| **Business** | Waitlist funnels per product, price answers, newsletter funnel, identified leads | built from tracked events |
+| **Analytics workbench** | Timezone-aware ranges, filters, period comparison, heatmap, Pages and page detail, Visits and visit detail, custom Funnels, Live feed, Events and event detail, CSV export, recording health on Overview/Live and `/api/health` | built (v0.2) |
+| **Business** | Waitlist funnels per product, price answers, newsletter funnel, identified leads, link to custom funnel | built from tracked events |
 | **Content** | Read-only inventory of posts, drafts and docs from the mounted site repo | built |
 | **Site operations** | Live checks for home, status feed, sitemap, feed, robots, search index; deploy state | built |
-| **MCP** | JSON-RPC endpoint at `/api/mcp`: read tools for overview, people, person, events, business, content, site health; guarded write tools for notes, lead stage, drafts and GitHub issues via ghgate | built |
+| **MCP** | JSON-RPC endpoint at `/api/mcp`: analytics read tools (`overview`, `recording_status`, `breakdowns`, `list_pages`, `page_detail`, `list_visits`, `get_visit`, `get_event`, `run_funnel`, `list_people`, `get_person`, `list_events`, `business_overview`, `list_content`, `site_health`); guarded write tools for notes, lead stage, drafts and GitHub issues via ghgate | built |
 | **Content editing** | Markdown editor, preview, validation, publish through a PR | planned |
 | **Site redo** | Rebuild hrabovskyi.online from the same content and first-party data | planned |
 | **Write tools** | Guarded MCP writes with separate write token and `confirm: true`; read tools stay the default | built |
@@ -86,6 +87,7 @@ The tracker also records outbound/download clicks without query strings, copy, s
 | `AUTH_SECRET` | Long random string; signs visitor, session and owner cookies |
 | `ADMIN_PASSWORD_HASH` | Printed by `npm run hash-password` |
 | `DATABASE_PATH` | SQLite file, default `./data/waymark.db` |
+| `SITE_TIMEZONE` | IANA timezone for day buckets, "Today" ranges and report timestamps, default `UTC` |
 | `SITE_ORIGIN` | Public origin of the site with the tracker, used for origin checks |
 | `SITE_PUBLIC_URL` | Live site checked by the Site slice, default `https://hrabovskyi.online` |
 | `SITE_REPO_PATH` | Mounted site repo for the Content inventory; writable to allow `create_draft` |
@@ -111,7 +113,12 @@ curl -s https://analytics.hrabovskyi.online/api/mcp \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
 
-Read tools: `overview`, `list_people`, `get_person`, `list_events`, `business_overview`, `list_content`, `site_health`.
+Read tools: `overview`, `recording_status`, `breakdowns`, `list_pages`, `page_detail`, `list_visits`, `get_visit`, `get_event`, `run_funnel`, `list_people`, `get_person`, `list_events`, `business_overview`, `list_content`, `site_health`.
+
+Owner-only HTTP endpoints for automation and exports:
+
+- `GET /api/health` returns ingest health and recording fields (`recording`, `lastEventAt`, `eventsToday`, `events24h`, `timezone`) without secrets.
+- `GET /api/export?dataset=events|visits|pages|people&range=30` downloads CSV for the active range and filters (owner session required).
 
 Write tools (listed and callable only with write auth, and each requires `confirm: true`):
 - `add_person_note` adds an internal note to a person.

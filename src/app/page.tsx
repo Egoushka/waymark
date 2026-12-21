@@ -1,132 +1,283 @@
 import Link from "next/link";
-import { TrafficChart } from "@/components/chart";
-import { Icon } from "@/components/icon";
-import { Chip, Panel, Stat } from "@/components/panel";
+import { TrendChart, Heatmap, Sparkline, type TrendMetric } from "@/components/chart";
+import { ExportLinks, Segmented } from "@/components/controls";
+import { ActivityTable, BarList, BareList } from "@/components/data";
+import { FilterBar } from "@/components/filters";
+import { MetricRail, Panel } from "@/components/panel";
 import { RangeTabs } from "@/components/range-tabs";
+import { RecordingStrip } from "@/components/recording";
 import { Shell } from "@/components/shell";
-import { formatNumber, formatRelative, identityLabel } from "@/lib/format";
+import {
+  filterQuery,
+  getFilterOptions,
+  getOverviewAnalytics,
+  getRange,
+  parseDays,
+  parseFilters,
+  queryString,
+  siteTimeZone,
+  type AnalyticsFilters,
+  type SearchParams,
+} from "@/lib/analytics";
 import { getDb } from "@/lib/db";
-import { getOverview, parseProps } from "@/lib/queries";
+import { deltaPct, formatNumber, formatSeconds, formatSigned } from "@/lib/format";
 import { requireOwner } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Overview" };
 
-function describeEvent(kind: string, name: string, props: string): string {
-  if (kind === "pageview") return "viewed";
-  const values = Object.entries(parseProps(props)).filter(([, value]) => value !== "" && value !== null);
-  const detail = values.map(([key, value]) => `${key}=${String(value)}`).slice(0, 3).join(" · ");
-  return detail ? `${name} · ${detail}` : name;
-}
+const METRICS: { key: TrendMetric; label: string }[] = [
+  { key: "people", label: "People" },
+  { key: "visits", label: "Visits" },
+  { key: "pageviews", label: "Pageviews" },
+  { key: "events", label: "Actions" },
+];
 
-export default async function OverviewPage({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
+export default async function OverviewPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   await requireOwner();
-  const { range } = await searchParams;
-  const days = [7, 30, 90].includes(Number(range)) ? Number(range) : 30;
-  const data = getOverview(getDb(), days);
+  const params = await searchParams;
+  const days = parseDays(params.range);
+  const filters = parseFilters(params);
+  const metricParam = Array.isArray(params.metric) ? params.metric[0] : params.metric;
+  const metric: TrendMetric = METRICS.some((item) => item.key === metricParam) ? (metricParam as TrendMetric) : "people";
+  const tz = siteTimeZone();
+  const now = Date.now();
+  const range = getRange(days, now, tz);
+  const db = getDb();
+  const data = getOverviewAnalytics(db, range, filters, now);
+  const options = getFilterOptions(db);
+  const current = data.totals.current;
+  const previous = data.totals.previous;
+  const recent = data.recent.slice(0, 8);
+
+  const linkParams = (overrides: Record<string, string | undefined> = {}) => {
+    const base: Record<string, string | undefined> = {
+      range: String(days),
+      metric,
+      ...filterQuery(filters),
+      ...overrides,
+    };
+    return queryString(base);
+  };
+  const filterLink = (param: keyof AnalyticsFilters, value: string) => {
+    const next: AnalyticsFilters = { ...filters, [param]: undefined };
+    delete next[param];
+    const params: Record<string, string | undefined> = { range: String(days), metric, ...filterQuery(next), [param]: value };
+    return `/${queryString(params)}`;
+  };
 
   return (
     <Shell
       current="/"
       title="Overview"
-      subtitle={`Last ${days} days of first-party activity. Owner devices are already excluded.`}
-      actions={<RangeTabs days={days} />}
+      subtitle={`${range.label}. Compared with the previous ${days === 1 ? "day" : `${days} days`}. Owner sessions excluded.`}
+      meta={<RecordingStrip recording={data.recording} now={now} />}
+      actions={
+        <>
+          <RangeTabs days={days} params={{ ...filterQuery(filters), metric }} />
+          <ExportLinks
+            datasets={[
+              { dataset: "events", label: "Events" },
+              { dataset: "visits", label: "Visits" },
+              { dataset: "pages", label: "Pages" },
+              { dataset: "people", label: "People" },
+            ]}
+            params={{ range: days, ...filterQuery(filters) }}
+          />
+        </>
+      }
     >
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        <Stat label="People" value={formatNumber(data.totals.people)} hint="distinct people, not devices" icon={<Icon name="people" />} />
-        <Stat label="Visits" value={formatNumber(data.totals.visits)} hint="30-minute sessions" icon={<Icon name="cursor" />} />
-        <Stat label="Pageviews" value={formatNumber(data.totals.pageviews)} hint="pages opened" icon={<Icon name="eye" />} />
-        <Stat label="Actions" value={formatNumber(data.totals.events)} hint="tracked events" icon={<Icon name="spark" />} />
-        <Stat label="Bounce rate" value={`${data.totals.bounceRate}%`} hint="one pageview, no actions" icon={<Icon name="clock" />} />
+      <FilterBar basePath="/" days={days} filters={filters} options={options} extra={{ metric }} />
+
+      <div className="mt-4">
+        <MetricRail
+          items={[
+            {
+              label: "People",
+              value: formatNumber(current.people),
+              delta: deltaPct(current.people, previous.people),
+              hint: `${formatSigned(current.people - previous.people)} vs prev, ${formatNumber(current.newPeople)} new`,
+              spark: <Sparkline values={data.series.map((point) => point.people)} />,
+            },
+            {
+              label: "Visits",
+              value: formatNumber(current.visits),
+              delta: deltaPct(current.visits, previous.visits),
+              hint: `${current.pagesPerVisit} pages per visit, ${current.eventsPerVisit} actions per visit`,
+              spark: <Sparkline values={data.series.map((point) => point.visits)} />,
+            },
+            {
+              label: "Pageviews",
+              value: formatNumber(current.pageviews),
+              delta: deltaPct(current.pageviews, previous.pageviews),
+              hint: `${formatSigned(current.pageviews - previous.pageviews)} vs prev`,
+              spark: <Sparkline values={data.series.map((point) => point.pageviews)} />,
+            },
+            {
+              label: "Actions",
+              value: formatNumber(current.events),
+              delta: deltaPct(current.events, previous.events),
+              hint: `${formatSigned(current.events - previous.events)} vs prev`,
+              spark: <Sparkline values={data.series.map((point) => point.events)} />,
+            },
+            {
+              label: "Bounce rate",
+              value: `${current.bounceRate}%`,
+              delta: deltaPct(current.bounceRate, previous.bounceRate),
+              invertDelta: true,
+              hint: `${formatSeconds(current.avgVisitSeconds)} avg visit`,
+            },
+          ]}
+        />
       </div>
 
-      <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.85fr)]">
-        <Panel title="Traffic" meta={`${data.live} live now`}>
-          <div className="overflow-x-auto">
-            <TrafficChart series={data.series} />
+      <div className="mt-4">
+        <Panel
+          title="Traffic trend"
+          meta={days === 1 ? `${tz} hourly` : `${tz} daily`}
+          action={
+            <Segmented
+              items={METRICS.map((item) => ({
+                label: item.label,
+                href: `/${linkParams({ metric: item.key })}`,
+                active: metric === item.key,
+              }))}
+            />
+          }
+        >
+          <TrendChart
+            series={data.series}
+            prevSeries={data.prevSeries}
+            metric={metric}
+            label={`${METRICS.find((item) => item.key === metric)?.label} for ${range.label.toLowerCase()} compared with previous period`}
+          />
+          <div className="mt-3 grid grid-cols-2 gap-3 border-t border-border pt-3 sm:grid-cols-4">
+            <SmallStat label="New people" value={formatNumber(current.newPeople)} />
+            <SmallStat label="Returning" value={formatNumber(current.returningPeople)} />
+            <SmallStat label="Pages / visit" value={String(current.pagesPerVisit)} />
+            <SmallStat label="Avg visit" value={formatSeconds(current.avgVisitSeconds)} />
           </div>
         </Panel>
-
-        <div className="grid gap-5">
-          <Panel title="Top pages" meta="pageviews">
-            {data.topPages.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No pageviews yet.</p>
-            ) : (
-              <ul className="divide-y divide-border">
-                {data.topPages.map((row) => {
-                  const share = data.topPages[0]?.views ? Math.round((row.views / data.topPages[0].views) * 100) : 0;
-                  return (
-                    <li key={row.path} className="py-2.5 first:pt-0 last:pb-0">
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="truncate font-mono text-xs text-foreground">{row.path}</span>
-                        <span className="shrink-0 font-mono text-xs text-muted-foreground">{formatNumber(row.views)}</span>
-                      </div>
-                      <div className="mt-2 h-1 rounded-full bg-muted">
-                        <div className="wm-bar h-1 rounded-full bg-brand" style={{ ["--w" as string]: `${share}%` }} />
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Panel>
-
-          <Panel title="Sources" meta="visits">
-            {data.topSources.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No visits yet.</p>
-            ) : (
-              <ul className="space-y-2.5">
-                {data.topSources.map((row) => (
-                  <li key={row.source} className="flex items-center justify-between gap-3 text-sm">
-                    <span className="truncate text-foreground">{row.source}</span>
-                    <span className="font-mono text-xs text-muted-foreground">{row.visits}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
-        </div>
       </div>
 
-      <Panel className="mt-5" title="Recent activity" meta="newest first" bodyClassName="p-0">
-        {data.recent.length === 0 ? (
-          <p className="p-5 text-sm text-muted-foreground">Nothing tracked yet. Add the script to your site and open a page.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="wm-table w-full min-w-[640px] text-left text-sm">
-              <thead>
-                <tr className="border-b border-border text-xs">
-                  <th className="px-5 py-2.5 font-medium">Who</th>
-                  <th className="px-5 py-2.5 font-medium">What</th>
-                  <th className="px-5 py-2.5 font-medium">Path</th>
-                  <th className="px-5 py-2.5 text-right font-medium">When</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {data.recent.map((event) => (
-                  <tr key={event.id}>
-                    <td className="px-5 py-3">
-                      <Link href={`/people/${event.personId}`} className="inline-flex items-center gap-2 text-foreground hover:text-brand-text">
-                        {event.email || `Anonymous ${event.personId.slice(0, 6)}`}
-                      </Link>
-                    </td>
-                    <td className="px-5 py-3 text-muted-foreground">
-                      <Chip tone={event.kind === "event" ? "brand" : "muted"}>{event.kind === "event" ? "action" : "page"}</Chip>{" "}
-                      {describeEvent(event.kind, event.name, event.props)}
-                    </td>
-                    <td className="px-5 py-3 font-mono text-xs text-muted-foreground">{event.path}</td>
-                    <td className="px-5 py-3 text-right text-xs text-muted-foreground">{formatRelative(event.ts)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+      <div className="mt-4 grid items-stretch gap-4 md:grid-cols-2">
+        <Panel title="Top pages" meta="Pageviews. Click a page for its report." bodyClassName="p-4 sm:p-5">
+          <BarList
+            rows={data.breakdowns.pages}
+            limit={7}
+            link={(path) => `/pages/detail${queryString({ path, range: days, ...filterQuery(filters) })}`}
+          />
+          <Link
+            href={`/pages${queryString({ range: days, ...filterQuery(filters) })}`}
+            prefetch={false}
+            className="mt-4 inline-block text-[13px] font-medium text-foreground underline decoration-border underline-offset-2 hover:text-brand-text"
+          >
+            All pages report
+          </Link>
+        </Panel>
+        <Panel title="Top actions" meta="tracked events" bodyClassName="p-4 sm:p-5">
+          <BarList
+            rows={data.breakdowns.events}
+            limit={7}
+            link={(name) => `/events/detail${queryString({ name, range: days, ...filterQuery(filters) })}`}
+          />
+          <Link
+            href={`/events${queryString({ range: days, ...filterQuery(filters) })}`}
+            prefetch={false}
+            className="mt-4 inline-block text-[13px] font-medium text-foreground underline decoration-border underline-offset-2 hover:text-brand-text"
+          >
+            All events report
+          </Link>
+        </Panel>
+      </div>
+
+      <Panel className="mt-4" title="Activity by weekday and hour" meta="all events in range" bodyClassName="p-4 sm:p-5">
+        <Heatmap matrix={data.heatmap.matrix} max={data.heatmap.max} tz={tz} />
       </Panel>
 
-      <p className="mt-5 text-xs text-muted-foreground">
-        {identityLabel("email")} is stored only when a visitor shares it. Anonymous people are still one person per browser until they identify.
-      </p>
+      <Panel className="mt-4" title="Sources, countries and landing pages" meta="visits" bodyClassName="p-4 sm:p-5">
+        <div className="grid gap-x-8 gap-y-6 md:grid-cols-3">
+          <div>
+            <h3 className="mb-3 text-[13px] font-medium text-muted-foreground">Referrers</h3>
+            <BareList rows={data.breakdowns.sources} limit={6} link={(source) => filterLink("source", source)} />
+          </div>
+          <div>
+            <h3 className="mb-3 text-[13px] font-medium text-muted-foreground">UTM campaigns</h3>
+            {data.breakdowns.campaigns.length === 0 ? (
+              <p className="text-[13px] text-muted-foreground">No UTM campaign values in this period.</p>
+            ) : (
+              <BareList rows={data.breakdowns.campaigns} limit={4} link={(utm) => filterLink("utm", utm)} />
+            )}
+          </div>
+          <div>
+            <h3 className="mb-3 text-[13px] font-medium text-muted-foreground">Browsers</h3>
+            <BareList rows={data.breakdowns.browsers} limit={4} link={(browser) => filterLink("browser", browser)} />
+            <h3 className="mb-2 mt-5 text-[13px] font-medium text-muted-foreground">Operating systems</h3>
+            <div className="flex flex-wrap gap-2">
+              {data.breakdowns.os.slice(0, 5).map((row) => (
+                <Link
+                  key={row.key}
+                  href={filterLink("os", row.key)}
+                  prefetch={false}
+                  className="inline-flex h-6 items-center gap-2 rounded-full border border-border bg-surface-2 px-3 text-xs text-muted-foreground hover:border-border-strong hover:text-foreground"
+                >
+                  {row.key} <span className="text-xs text-faint">{row.count}</span>
+                </Link>
+              ))}
+            </div>
+            <h3 className="mb-2 mt-5 text-[13px] font-medium text-muted-foreground">Devices</h3>
+            <div className="flex flex-wrap gap-2">
+              {data.breakdowns.devices.map((row) => (
+                <Link
+                  key={row.key}
+                  href={filterLink("device", row.key)}
+                  prefetch={false}
+                  className="inline-flex h-6 items-center gap-2 rounded-full border border-border bg-surface-2 px-3 text-xs text-muted-foreground hover:border-border-strong hover:text-foreground"
+                >
+                  {row.key} <span className="text-xs text-faint">{row.count}</span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="mt-6 grid gap-x-8 gap-y-6 border-t border-border pt-6 md:grid-cols-3">
+          <div>
+            <h3 className="mb-3 text-[13px] font-medium text-muted-foreground">Countries</h3>
+            <BareList rows={data.breakdowns.countries} limit={7} link={(country) => filterLink("country", country)} />
+          </div>
+          <div>
+            <h3 className="mb-3 text-[13px] font-medium text-muted-foreground">Entry pages</h3>
+            <BareList rows={data.breakdowns.entryPages} limit={7} link={(path) => filterLink("path", path)} />
+          </div>
+          <div>
+            <h3 className="mb-3 text-[13px] font-medium text-muted-foreground">Exit pages</h3>
+            <BareList rows={data.breakdowns.exitPages} limit={7} link={(path) => filterLink("path", path)} />
+          </div>
+        </div>
+      </Panel>
+
+      <Panel
+        className="mt-4"
+        title="Recent activity"
+        meta={`${recent.length} newest`}
+        action={
+          <Link href="/live" prefetch={false} className="text-xs font-medium text-foreground underline decoration-border underline-offset-2 hover:text-brand-text">
+            Open live feed
+          </Link>
+        }
+        bodyClassName="p-0"
+      >
+        <ActivityTable rows={recent} tz={tz} now={now} showProps={false} />
+      </Panel>
     </Shell>
+  );
+}
+
+function SmallStat({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <p className="text-xs text-faint">{label}</p>
+      <p className="mt-0.5 text-[17px] font-semibold leading-tight text-foreground tabular-nums">{value}</p>
+    </div>
   );
 }

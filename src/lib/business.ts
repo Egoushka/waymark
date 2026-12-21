@@ -88,7 +88,7 @@ const IDENTIFYING_EVENTS = new Set([
 ]);
 
 export function getBusinessOverview(db: Db, days = 30, now = Date.now()): BusinessOverview {
-  const safeDays = [7, 30, 90].includes(days) ? days : 30;
+  const safeDays = [1, 7, 30, 90, 365].includes(days) ? days : 30;
   const since = now - safeDays * 24 * 60 * 60 * 1000;
 
   const rows = db.prepare(`

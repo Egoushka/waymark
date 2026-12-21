@@ -328,16 +328,7 @@ export function recordTrack(db: Db, input: TrackInput, context: TrackContext = {
     return { visitorId: visitor.id, stored: false };
   }
 
-  const selfHost = (() => {
-    try {
-      return new URL(input.r ?? "").hostname.toLowerCase();
-    } catch {
-      return "";
-    }
-  })();
   const path = input.p ?? "/";
-  const refDomain = referrerDomain(input.r ?? "", selfHost);
-  // The script strips self-referrers before sending; if a full URL is sent anyway, keep it out.
   const siteHost = (() => {
     try {
       return new URL(process.env.SITE_ORIGIN?.trim() || "http://localhost:3000").hostname.toLowerCase();
@@ -345,6 +336,8 @@ export function recordTrack(db: Db, input: TrackInput, context: TrackContext = {
       return "";
     }
   })();
+  // The script strips self-referrers before sending; if a full URL is sent anyway, keep it out.
+  const refDomain = referrerDomain(input.r ?? "", siteHost);
   const cleanRefDomain = refDomain && refDomain !== siteHost ? refDomain : "";
 
   let visitId: string;
