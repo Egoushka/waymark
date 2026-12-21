@@ -1,3 +1,4 @@
+import { toCsv } from "@/lib/csv";
 import { getDb } from "@/lib/db";
 import {
   getActivityRows,
@@ -12,15 +13,6 @@ import { getPeople } from "@/lib/queries";
 import { isOwnerRequest } from "@/lib/session";
 
 export const runtime = "nodejs";
-
-function cell(value: unknown): string {
-  const text = value === null || value === undefined ? "" : typeof value === "object" ? JSON.stringify(value) : String(value);
-  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
-function toCsv(headers: string[], rows: unknown[][]): string {
-  return [headers.map(cell).join(","), ...rows.map((row) => row.map(cell).join(","))].join("\n") + "\n";
-}
 
 export async function GET(request: Request) {
   if (!(await isOwnerRequest())) return new Response("Unauthorized", { status: 401 });

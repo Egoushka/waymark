@@ -9,6 +9,7 @@ import {
   getVisitDetail,
   getVisits,
   parseDays,
+  parseFilters,
   parseFunnelSteps,
   runFunnel,
   siteTimeZone,
@@ -233,14 +234,14 @@ function daysFrom(value: unknown): number {
 }
 
 function filtersFromArgs(args: Record<string, unknown>): AnalyticsFilters {
-  const out: AnalyticsFilters = {};
+  const params: Record<string, string> = {};
   for (const key of ["path", "source", "device", "browser", "os", "country", "event", "utm"] as const) {
     const value = stringArg(args, key);
-    if (value) out[key] = value;
+    if (value) params[key] = value;
   }
   const identified = stringArg(args, "identified");
-  if (identified === "yes" || identified === "no") out.identified = identified;
-  return out;
+  if (identified === "yes" || identified === "no") params.identified = identified;
+  return parseFilters(params);
 }
 
 function rangeFromArgs(args: Record<string, unknown>) {
