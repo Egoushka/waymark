@@ -26,6 +26,10 @@ RUN mkdir -p /data && chown node:node /data
 COPY --from=builder --chown=node:node /app/public ./public
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
+# One-off Umami history import, run with `docker exec` against the same database (README).
+COPY --chown=node:node scripts/import-umami.mjs ./scripts/
+COPY --chown=node:node src/lib/umami-import.ts ./src/lib/
+RUN echo '{"type":"module"}' > ./src/lib/package.json
 COPY --chown=node:node docker-entrypoint.sh /app/docker-entrypoint.sh
 RUN chmod 0755 /app/docker-entrypoint.sh
 
