@@ -45,7 +45,7 @@ The data volume is small (tens of human visitors a week, one box). One SQLite fi
 7. **Content editing**: Markdown editor with preview, validation and publish through a pull request. No direct write to the live tree.
 8. **Publishing and outreach tools**: extend guarded MCP writes beyond drafts and issues; keep write tools opt-in and confirmed.
 9. **Site redo**: rebuild hrabovskyi.online from the same content, with Waymark as the first-party data layer and the footer as a visible entrance.
-10. **Retire Umami**: export/keep history if useful, then remove the Umami stack, reader secrets and old cockpit Umami source.
+10. **Retire Umami**: export/keep history if useful, then remove the Umami stack, reader secrets and old cockpit Umami source. History importer built (`scripts/import-umami.mjs`).
 
 ## Deploy shape
 
