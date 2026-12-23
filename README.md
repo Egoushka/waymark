@@ -120,8 +120,8 @@ Re-running is safe: IDs are derived from Umami's, events already stored are skip
 | `MCP_WRITE_TOKEN` | Read and guarded write bearer token for `/api/mcp`; keep distinct from `MCP_TOKEN` |
 | `GITHUB_REPO` | `owner/name` target for `create_github_issue` |
 | `GHGATE_TOKEN` | ghgate client token used as the GitHub API bearer; ghgate swaps it for the real credential |
-| `GHGATE_URL` | ghgate proxy base URL, e.g. `http://100.64.0.4:8899`; the container derives `HTTPS_PROXY` from it and `GHGATE_TOKEN` |
-| `GHGATE_CA_URL` | ghgate admin CA URL, e.g. `http://100.64.0.4:8898/ca.pem`; the container fetches it at start and sets `NODE_EXTRA_CA_CERTS` |
+| `GHGATE_URL` | ghgate proxy base URL, e.g. `http://<ghgate-host>:8899`; the container derives `HTTPS_PROXY` from it and `GHGATE_TOKEN` |
+| `GHGATE_CA_URL` | ghgate admin CA URL, e.g. `http://<ghgate-host>:8898/ca.pem`; the container fetches it at start and sets `NODE_EXTRA_CA_CERTS` |
 | `HTTPS_PROXY` | ghgate proxy URL, e.g. `http://x:<ghgate-token>@<ghgate-host>:8899`; derived in the container when `GHGATE_URL` and `GHGATE_TOKEN` are set |
 | `NODE_USE_ENV_PROXY` | Set to `1` so Node sends GitHub requests through `HTTPS_PROXY` (already set in the image) |
 | `NODE_EXTRA_CA_CERTS` | Path to the CA bundle containing ghgate's certificates |
