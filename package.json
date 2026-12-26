@@ -1,6 +1,6 @@
 {
   "name": "waymark",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "license": "MIT",
   "description": "Self-hosted, open-source site console: first-party analytics, visitor identity, operations, content and business.",
   "scripts": {
