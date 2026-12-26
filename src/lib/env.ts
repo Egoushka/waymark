@@ -18,7 +18,7 @@ export function siteOrigin(): string {
 }
 
 export function sitePublicUrl(): string {
-  return (process.env.SITE_PUBLIC_URL?.trim() || "https://hrabovskyi.online").replace(/\/$/, "");
+  return (process.env.SITE_PUBLIC_URL?.trim() || "").replace(/\/$/, "");
 }
 
 export function siteRepoPath(): string {

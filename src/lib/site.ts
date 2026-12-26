@@ -171,7 +171,7 @@ async function probe(base: string, pathName: string, label: string): Promise<{ p
   }
 }
 
-export async function checkSiteHealth(baseUrl = process.env.SITE_PUBLIC_URL?.trim() || "https://hrabovskyi.online"): Promise<SiteHealth> {
+export async function checkSiteHealth(baseUrl: string): Promise<SiteHealth> {
   const base = baseUrl.replace(/\/$/, "");
   const results = await Promise.all(PROBES.map((item) => probe(base, item.path, item.label)));
   const checkedAt = Date.now();

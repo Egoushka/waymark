@@ -44,6 +44,7 @@ npm install
 cp .env.example .env
 npm run hash-password -- correct-horse-battery-staple
 # put the printed scrypt value in ADMIN_PASSWORD_HASH and a random value in AUTH_SECRET
+# set SITE_PUBLIC_URL to your site's address (the server does not start without it)
 npm run dev
 ```
 
@@ -53,7 +54,7 @@ Open http://localhost:3000/login. Sign in with the password. The owner cookie is
 
 ```bash
 cp .env.example .env
-# set AUTH_SECRET and ADMIN_PASSWORD_HASH; set COOKIE_DOMAIN=.yourdomain for owner exclusion on the apex site
+# set AUTH_SECRET, ADMIN_PASSWORD_HASH and SITE_PUBLIC_URL; set COOKIE_DOMAIN=.yourdomain for owner exclusion on the apex site
 docker compose up -d --build
 ```
 
@@ -114,25 +115,21 @@ Re-running is safe: IDs are derived from Umami's, events already stored are skip
 | `DATABASE_PATH` | SQLite file, default `./data/waymark.db` |
 | `SITE_TIMEZONE` | IANA timezone for day buckets, "Today" ranges and report timestamps, default `UTC` |
 | `SITE_ORIGIN` | Public origin of the site with the tracker, used for origin checks |
-| `SITE_PUBLIC_URL` | Live site checked by the Site slice, default `https://hrabovskyi.online` |
+| `SITE_PUBLIC_URL` | Required. Live site checked by the Site slice, for example `https://<your-host>` |
 | `SITE_REPO_PATH` | Mounted site repo for the Content inventory; writable to allow `create_draft` |
 | `MCP_TOKEN` | Read-only bearer token for `/api/mcp` |
 | `MCP_WRITE_TOKEN` | Read and guarded write bearer token for `/api/mcp`; keep distinct from `MCP_TOKEN` |
 | `GITHUB_REPO` | `owner/name` target for `create_github_issue` |
-| `GHGATE_TOKEN` | ghgate client token used as the GitHub API bearer; ghgate swaps it for the real credential |
-| `GHGATE_URL` | ghgate proxy base URL, e.g. `http://<ghgate-host>:8899`; the container derives `HTTPS_PROXY` from it and `GHGATE_TOKEN` |
-| `GHGATE_CA_URL` | ghgate admin CA URL, e.g. `http://<ghgate-host>:8898/ca.pem`; the container fetches it at start and sets `NODE_EXTRA_CA_CERTS` |
-| `HTTPS_PROXY` | ghgate proxy URL, e.g. `http://x:<ghgate-token>@<ghgate-host>:8899`; derived in the container when `GHGATE_URL` and `GHGATE_TOKEN` are set |
-| `NODE_USE_ENV_PROXY` | Set to `1` so Node sends GitHub requests through `HTTPS_PROXY` (already set in the image) |
-| `NODE_EXTRA_CA_CERTS` | Path to the CA bundle containing ghgate's certificates |
+| `GHGATE_URL`, `GHGATE_TOKEN` | Optional: proxy and client token for `create_github_issue`, from a [ghgate](https://github.com/Egoushka/ghgate) you run |
+| `GHGATE_CA_URL` | Optional: where the container fetches that proxy's CA certificate at start |
 | `COOKIE_DOMAIN` | Optional, e.g. `.example.com`; needed for the owner cookie to reach the tracker on the apex domain |
 
 ## MCP
 
-Connect an agent to `https://analytics.hrabovskyi.online/api/mcp` with `Authorization: Bearer $MCP_TOKEN` for read tools, or `Authorization: Bearer $MCP_WRITE_TOKEN` for read and write tools. A signed-in owner session can also call `/api/mcp`.
+Connect an agent to `https://<your-host>/api/mcp` with `Authorization: Bearer $MCP_TOKEN` for read tools, or `Authorization: Bearer $MCP_WRITE_TOKEN` for read and write tools. A signed-in owner session can also call `/api/mcp`.
 
 ```bash
-curl -s https://analytics.hrabovskyi.online/api/mcp \
+curl -s https://<your-host>/api/mcp \
   -H "Authorization: Bearer $MCP_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
@@ -151,7 +148,7 @@ Write tools (listed and callable only with write auth, and each requires `confir
 - `create_draft` writes a Markdown file under `content/drafts` in `SITE_REPO_PATH`; it never publishes.
 - `create_github_issue` opens an issue in `GITHUB_REPO` through ghgate.
 
-GitHub writes need a ghgate client token allowed to write the target repo. Point Node at ghgate with `HTTPS_PROXY` (token in the URL), `NODE_USE_ENV_PROXY=1`, `NODE_EXTRA_CA_CERTS`, and `GHGATE_TOKEN`. In the container, setting `GHGATE_URL` and `GHGATE_CA_URL` lets the entrypoint derive `HTTPS_PROXY` and fetch the CA bundle at start. No GitHub token is stored in Waymark or handed to the agent.
+GitHub writes go through a [ghgate](https://github.com/Egoushka/ghgate) proxy that you run, so no GitHub token is stored in Waymark or handed to the agent. Set `GHGATE_URL`, `GHGATE_CA_URL` and a `GHGATE_TOKEN` allowed to write the target repo; without them `create_github_issue` does not work. [.env.example](.env.example) shows the variables for running outside the container.
 
 ## Development
 
