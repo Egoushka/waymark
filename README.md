@@ -1,20 +1,47 @@
-# Waymark
+<picture>
+  <source media="(max-width: 600px)" srcset=".github/readme/welcome-phone.svg">
+  <img alt="A noir comic, the case of the two visitors. Two strangers walk onto a site, one on a laptop and one on an iPhone. Both sign in with the same email. Waymark joins them: 1 person, 2 devices, 2 visits." src=".github/readme/welcome.svg" width="100%">
+</picture>
 
-Self-hosted, open-source **site console**: first-party analytics, visitor identity, site operations, content and business in one place.
+<p>
+  <a href="https://github.com/Egoushka/waymark/actions/workflows/ci.yml"><img alt="ci" src="https://github.com/Egoushka/waymark/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/Egoushka/waymark/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Egoushka/waymark?label=release"></a>
+  <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-555"></a>
+</p>
 
-No cloud, no ad-tech. Your analytics live in one SQLite file on your server. Your website's code stays public; your data stays yours.
+# waymark
 
-## Status
+Self-hosted web analytics that shows people, not only counts: a reader's laptop, phone and later visits become one person once they share an email.
 
-v0.2 is the analytics workbench: timezone-aware ranges with period comparison, shared filters across reports, weekday/hour activity heatmap, Pages and page detail, Visits and visit detail, custom Funnels, a Live feed, Events and event detail, People and Business demand reports, CSV export, recording health, expanded MCP read tools, and a dark/light console redesign. See [DESIGN.md](DESIGN.md) for the UI system and [ROADMAP.md](ROADMAP.md) for the site audit and next slices.
+It runs on your server and keeps everything in one SQLite file. No cloud and no third-party scripts. A dashboard shows visits, pages, funnels and people, and an MCP server lets an AI agent read the same data.
 
-## Why
+**Status:** v0.3.0, 2026-12-26. It runs one site per install, with one owner account. What comes next is in the [roadmap](ROADMAP.md).
 
-Most privacy-friendly analytics tools count visitors but do not help you understand a person: the same human on a laptop, a phone and a return visit becomes three rows. The owner's own devices add more noise. Waymark keeps a persistent first-party visitor id, links email when a visitor chooses to share it, and excludes the owner's browsers from ingestion. The UI is a real console, not a basic counter.
+## Quickstart
 
-## Slices
+You need Node.js 24 or newer.
 
-| Slice | What | State |
+```sh
+git clone https://github.com/Egoushka/waymark
+cd waymark
+npm install
+cp .env.example .env
+npm run hash-password -- 'your password'
+```
+
+In `.env`, put the printed line in `ADMIN_PASSWORD_HASH` and a long random text in `AUTH_SECRET`. Then:
+
+```sh
+npm run dev
+```
+
+Open <http://localhost:3000/login> and sign in with your password. Your own browser is now left out of the numbers, so test the tracking from another one.
+
+## What it does
+
+Most privacy-friendly analytics count visitors: the same reader on a laptop, a phone and a return visit is three rows. Waymark gives a visitor an id, joins devices when the reader shares an email in a form, and leaves out the owner's own browsers.
+
+| Part | What | State |
 |---|---|---|
 | **Core analytics** | `/api/track`, `/track.js`, persistent visitor id, email identity merge, owner exclusion, sessions, Overview, People, person detail, Events | built |
 | **Analytics workbench** | Timezone-aware ranges, filters, period comparison, heatmap, Pages and page detail, Visits and visit detail, custom Funnels, Live feed, Events and event detail, CSV export, recording health on Overview/Live and `/api/health` | built (v0.2) |
@@ -22,43 +49,7 @@ Most privacy-friendly analytics tools count visitors but do not help you underst
 | **Content** | Read-only inventory of posts, drafts and docs from the mounted site repo | built |
 | **Site operations** | Live checks for home, status feed, sitemap, feed, robots, search index; deploy state | built |
 | **MCP** | JSON-RPC endpoint at `/api/mcp`: analytics read tools (`overview`, `recording_status`, `breakdowns`, `list_pages`, `page_detail`, `list_visits`, `get_visit`, `get_event`, `run_funnel`, `list_people`, `get_person`, `list_events`, `business_overview`, `list_content`, `site_health`); guarded write tools for notes, lead stage, drafts and GitHub issues via ghgate | built |
-| **Content editing** | Markdown editor, preview, validation, publish through a PR | planned |
-| **Site redo** | Rebuild hrabovskyi.online from the same content and first-party data | planned |
 | **Write tools** | Guarded MCP writes with separate write token and `confirm: true`; read tools stay the default | built |
-
-## Privacy
-
-- First-party only. No third-party scripts, no cloud, no advertising cookies.
-- Storage: one SQLite file. Raw IP addresses are not stored. Country comes from the CDN header when present. Browser and OS are parsed from the user agent and stored per device.
-- **No cookie by default.** Cookieless visits use a monthly HMAC of the network address, browser and `AUTH_SECRET` (the raw address is discarded), so the visitor id changes every month.
-- Opt-in identity: the host site's `visitor-id` cookie (13 months, first-party, set only when a visitor clicks “Remember me”) is read on ingest and HMAC-derived into a stable Waymark visitor id. Waymark never sets this cookie itself.
-- Owner cookies (both `HttpOnly`, `SameSite=Lax`, first-party):
-  - `wm_session`: signed owner session, 30 days, dashboard host only.
-  - `wm_owner`: signed owner marker, 1 year, set on login (with `COOKIE_DOMAIN=.yourdomain`); the ingest endpoint drops events that carry it. A plain `waymark-off=1` (or legacy `umami-off=1`) cookie from the host site's opt-out route is also dropped.
-- Identity links are created only when a visitor submits an email through a tracked form (`window.waymark.identify(email)`). The public privacy page must say this before deployment. `identify(uuid)` after setting the opt-in `visitor-id` cookie joins that browser's earlier cookieless visits to the remembered visitor.
-
-## Run locally
-
-```bash
-npm install
-cp .env.example .env
-npm run hash-password -- correct-horse-battery-staple
-# put the printed scrypt value in ADMIN_PASSWORD_HASH and a random value in AUTH_SECRET
-# set SITE_PUBLIC_URL to your site's address (the server does not start without it)
-npm run dev
-```
-
-Open http://localhost:3000/login. Sign in with the password. The owner cookie is set, so demo visits are excluded. Use a different browser or clear the owner cookie to test tracking.
-
-## Run with Docker
-
-```bash
-cp .env.example .env
-# set AUTH_SECRET, ADMIN_PASSWORD_HASH and SITE_PUBLIC_URL; set COOKIE_DOMAIN=.yourdomain for owner exclusion on the apex site
-docker compose up -d --build
-```
-
-The app listens on `127.0.0.1:3000` by default and keeps its SQLite file in the `waymark_data` volume at `/data`.
 
 ## Add the tracker to a site
 
@@ -80,6 +71,27 @@ window.waymark.identify(email); // after a form success; links the current visit
 ```
 
 The tracker also records outbound/download clicks without query strings, copy, scroll depth, visible time, coarse first-page traits and script errors. It drops frames and browsers carrying `waymark-off=1` or `umami-off=1`. The legacy `data-umami-event` attributes are read alongside `data-wm-event`.
+
+## Run with Docker
+
+```bash
+cp .env.example .env
+# set AUTH_SECRET, ADMIN_PASSWORD_HASH (from `npm run hash-password`) and SITE_PUBLIC_URL; set COOKIE_DOMAIN=.yourdomain for owner exclusion on the apex site
+docker compose up -d --build
+```
+
+The app listens on `127.0.0.1:3000` by default and keeps its SQLite file in the `waymark_data` volume at `/data`.
+
+## Privacy
+
+- First-party only. No third-party scripts, no cloud, no advertising cookies.
+- Storage: one SQLite file. Raw IP addresses are not stored. Country comes from the CDN header when present. Browser and OS are parsed from the user agent and stored per device.
+- **No cookie by default.** Cookieless visits use a monthly HMAC of the network address, browser and `AUTH_SECRET` (the raw address is discarded), so the visitor id changes every month.
+- Opt-in identity: the host site's `visitor-id` cookie (13 months, first-party, set only when a visitor clicks “Remember me”) is read on ingest and HMAC-derived into a stable Waymark visitor id. Waymark never sets this cookie itself.
+- Owner cookies (both `HttpOnly`, `SameSite=Lax`, first-party):
+  - `wm_session`: signed owner session, 30 days, dashboard host only.
+  - `wm_owner`: signed owner marker, 1 year, set on login (with `COOKIE_DOMAIN=.yourdomain`); the ingest endpoint drops events that carry it. A plain `waymark-off=1` (or legacy `umami-off=1`) cookie from the host site's opt-out route is also dropped.
+- Identity links are created only when a visitor submits an email through a tracked form (`window.waymark.identify(email)`). The public privacy page must say this before deployment. `identify(uuid)` after setting the opt-in `visitor-id` cookie joins that browser's earlier cookieless visits to the remembered visitor.
 
 ## Import Umami history
 
@@ -124,7 +136,7 @@ Re-running is safe: IDs are derived from Umami's, events already stored are skip
 | `GHGATE_CA_URL` | Optional: where the container fetches that proxy's CA certificate at start |
 | `COOKIE_DOMAIN` | Optional, e.g. `.example.com`; needed for the owner cookie to reach the tracker on the apex domain |
 
-## MCP
+## Use it from an agent (MCP)
 
 Connect an agent to `https://<your-host>/api/mcp` with `Authorization: Bearer $MCP_TOKEN` for read tools, or `Authorization: Bearer $MCP_WRITE_TOKEN` for read and write tools. A signed-in owner session can also call `/api/mcp`.
 
@@ -159,6 +171,17 @@ npm run build
 npm run doctor   # check env and mounted paths
 ```
 
-## License
+## What it does not do
+
+- It does not recognise a person across devices on its own: the join needs the same email on both.
+- Without the opt-in cookie a visitor's id changes every month, so a longer history starts anew.
+- It has one owner login; there are no teams or roles.
+- It does not import from any tool other than Umami on PostgreSQL.
+
+## Help and feedback
+
+Something broke or is unclear: [open an issue](https://github.com/Egoushka/waymark/issues). Changes are in the [changelog](CHANGELOG.md); the interface rules are in [DESIGN.md](DESIGN.md).
+
+## Licence
 
 MIT.

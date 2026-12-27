@@ -10,7 +10,7 @@ export const OWNER_SECONDS = 365 * 24 * 60 * 60;
 type ScryptParts = { n: number; r: number; p: number; salt: Buffer; key: Buffer };
 
 function parsePasswordHash(stored: string): ScryptParts | null {
-  const parts = stored.split("$");
+  const parts = stored.split(/[$:]/);
   if (parts.length !== 6 || parts[0] !== "scrypt") return null;
   const n = Number(parts[1]);
   const r = Number(parts[2]);
