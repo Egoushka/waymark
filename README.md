@@ -1,6 +1,6 @@
 <picture>
   <source media="(max-width: 600px)" srcset=".github/readme/welcome-phone.svg">
-  <img alt="A noir comic, the case of the two visitors. Two strangers walk onto a site, one on a laptop and one on an iPhone. Both sign in with the same email. Waymark joins them: 1 person, 2 devices, 2 visits." src=".github/readme/welcome.svg" width="100%">
+  <img alt="A noir comic, the case of the two visitors. Two strangers walk onto a site, one on a laptop and one on an iPhone. Both leave the same email. Waymark joins them: 1 person, 2 devices, 2 visits." src=".github/readme/welcome.svg" width="100%">
 </picture>
 
 <p>
