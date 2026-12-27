@@ -13,9 +13,90 @@
 
 Self-hosted web analytics that shows people, not only counts: a reader's laptop, phone and later visits become one person once they share an email.
 
-It runs on your server and keeps everything in one SQLite file. No cloud and no third-party scripts. A dashboard shows visits, pages, funnels and people, and an MCP server lets an AI agent read the same data.
+It runs on your server and keeps everything in one SQLite file. No cloud and no third-party scripts. A dashboard shows visits, pages, funnels and people, and an MCP server (Model Context Protocol, the way AI assistants call tools) lets your assistant read the same data.
 
-**Status:** v0.3.0, 2026-12-26. It runs one site per install, with one owner account. What comes next is in the [roadmap](ROADMAP.md).
+**Status:** v0.3.0, 2026-12-26. It runs one site per install, with one owner account.
+
+## Follow one reader from first link to signup
+
+- **See which link earned a signup, even when the reader signed up on another device.** A reader opens your post from Hacker News on a laptop, then joins your waitlist on a phone. When both browsers send the same email, the person page shows the Hacker News visit and the phone signup in one history. [The worked example](#worked-example-one-reader-a-laptop-and-a-phone) does exactly this.
+- **Run a funnel that survives the device switch.** A funnel is an ordered list of steps, such as `page:/pricing/` then `event:waitlist-signup`. Waymark counts people, so one step on the laptop and the next on the phone is still one completion. Build it on the Funnels page or ask for it with the `run_funnel` tool.
+- **Ask your assistant who signed up and where they came from.** `/api/mcp` gives an MCP client 15 read tools over people, visits, pages, events, funnels and site health.
+- **Let the assistant follow up, on a short leash.** With a second token it can set a lead stage, add a note, write a Markdown draft into your site repository, or open a GitHub issue through a [ghgate](https://github.com/Egoushka/ghgate) proxy that you run. Each write needs `confirm: true`, the read token is refused, and a draft is never published.
+- **Bring your Umami history along.** The [importer](docs/import-umami.md) is a dry run until you pass `--apply`, and running it again skips what is already there.
+- **Count visitors with no analytics cookie, and keep yourself out of the numbers.** Signing in to the dashboard marks your browser, and its visits to your site are dropped.
+
+## Worked example: one reader, a laptop and a phone
+
+Do the [Quickstart](#quickstart) first. Then add two tokens to `.env` (use long random text on a real install) and restart `npm run dev`:
+
+```text
+MCP_TOKEN=local-read-token
+MCP_WRITE_TOKEN=local-write-token
+```
+
+In a second terminal, from the `waymark` folder, send the visits of one invented reader. [The script](examples/two-devices.sh) posts to the same `/api/track` endpoint the tracker uses, first as a laptop and then as an iPhone:
+
+```text
+$ sh examples/two-devices.sh
+sent {"t":"pageview","p":"/blog/why-sqlite/","r":"https://news.ycombinator.com/"}
+sent {"t":"pageview","p":"/pricing/"}
+sent {"t":"identify","email":"reader@example.com"}
+sent {"t":"pageview","p":"/pricing/"}
+sent {"t":"event","n":"waitlist-signup","p":"/pricing/"}
+sent {"t":"identify","email":"Reader@Example.com"}
+```
+
+Now ask the questions your assistant would ask. This shell function calls one MCP tool:
+
+```text
+MCP_TOKEN=local-read-token   # the value you put in .env
+ask() {
+  curl -s http://localhost:3000/api/mcp -H "Authorization: Bearer $MCP_TOKEN" -H 'Content-Type: application/json' \
+    -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"$1\",\"arguments\":$2}}"
+  echo
+}
+```
+
+Each reply is JSON-RPC, with the answer as text in `result.content[0].text`. The answers below are that text, trimmed.
+
+**Who is this?** `ask list_people '{}'` returns one person, not two visitors:
+
+```json
+[{"id": "64ac1c4f-84a4-4f9e-a5e2-738942e00282", "email": "reader@example.com",
+  "devices": 2, "visits": 2, "pageviews": 3, "events": 1}]
+```
+
+**Where did they come from?** `ask get_person '{"id":"<the id above>"}'` shows both browsers and both visits. The phone signup traces back to Hacker News on the laptop:
+
+```json
+{"visitors": [{"browser": "Safari", "os": "iOS", "device": "mobile"},
+              {"browser": "Chrome", "os": "macOS", "device": "desktop"}],
+ "visits": [{"entryPath": "/pricing/", "referrerDomain": "", "pageviews": 1, "events": 1},
+            {"entryPath": "/blog/why-sqlite/", "referrerDomain": "news.ycombinator.com", "pageviews": 2, "events": 0}]}
+```
+
+**Did the post lead to a signup?** The first two steps happened on the laptop and the last one on the phone:
+
+```text
+ask run_funnel '{"steps":["page:/blog/why-sqlite/","page:/pricing/","event:waitlist-signup"]}'
+```
+
+```json
+{"steps": [{"value": "/blog/why-sqlite/", "count": 1},
+           {"value": "/pricing/", "count": 1},
+           {"value": "waitlist-signup", "count": 1}],
+ "overall": 100,
+ "people": [{"email": "reader@example.com"}]}
+```
+
+**Can the assistant change anything?** Not with this token. `ask set_lead_stage '{"personId":"<the id above>","stage":"contacted","confirm":true}'` answers:
+
+```text
+Write access denied: use MCP_WRITE_TOKEN or an owner session.
+```
+
+After `MCP_TOKEN=local-write-token` in that shell, the same call succeeds, and without `confirm: true` it answers `Confirmation required: pass confirm: true to apply this write.`
 
 ## Quickstart
 
@@ -35,31 +116,29 @@ In `.env`, put the printed line in `ADMIN_PASSWORD_HASH` and a long random text 
 npm run dev
 ```
 
-Open <http://localhost:3000/login> and sign in with your password. Your own browser is now left out of the numbers, so test the tracking from another one.
+Open <http://localhost:3000/login> and sign in with your password. Your own browser is now left out of the numbers, so test the tracking from another one. `.env.example` points `SITE_PUBLIC_URL` at localhost; set it to your site's address when you have one.
 
 ## What it does
 
-Most privacy-friendly analytics count visitors: the same reader on a laptop, a phone and a return visit is three rows. Waymark gives a visitor an id, joins devices when the reader shares an email in a form, and leaves out the owner's own browsers.
+The tracker gives each browser a visitor id. A form on your site hands Waymark the reader's email, and every browser that sent that email belongs to one person.
 
-| Part | What | State |
-|---|---|---|
-| **Core analytics** | `/api/track`, `/track.js`, persistent visitor id, email identity merge, owner exclusion, sessions, Overview, People, person detail, Events | built |
-| **Analytics workbench** | Timezone-aware ranges, filters, period comparison, heatmap, Pages and page detail, Visits and visit detail, custom Funnels, Live feed, Events and event detail, CSV export, recording health on Overview/Live and `/api/health` | built (v0.2) |
-| **Business** | Waitlist funnels per product, price answers, newsletter funnel, identified leads, link to custom funnel | built from tracked events |
-| **Content** | Read-only inventory of posts, drafts and docs from the mounted site repo | built |
-| **Site operations** | Live checks for home, status feed, sitemap, feed, robots, search index; deploy state | built |
-| **MCP** | JSON-RPC endpoint at `/api/mcp`: analytics read tools (`overview`, `recording_status`, `breakdowns`, `list_pages`, `page_detail`, `list_visits`, `get_visit`, `get_event`, `run_funnel`, `list_people`, `get_person`, `list_events`, `business_overview`, `list_content`, `site_health`); guarded write tools for notes, lead stage, drafts and GitHub issues via ghgate | built |
-| **Write tools** | Guarded MCP writes with separate write token and `confirm: true`; read tools stay the default | built |
+| Part | What |
+|---|---|
+| **Analytics** | Overview, Live, Pages, Visits, Events, People and custom Funnels, with date ranges in your time zone, filters, period comparison, a heatmap and CSV export |
+| **Business** | Waitlist, price-answer, newsletter and identified-lead views built from tracked events |
+| **Content** | A read-only list of the posts, drafts and docs in your site repository |
+| **Site checks** | Home page, status feed, sitemap, RSS feed, robots and search index of your live site |
+| **MCP** | 15 read tools, plus four write tools behind their own token |
 
-## Add the tracker to a site
+### Add the tracker to a site
 
-Proxy `/api/track` and `/track.js` on the website's own origin to Waymark. Keep the tracker call first-party; third-party cookies are blocked by many browsers.
+Proxy `/api/track` and `/track.js` on the website's own origin to Waymark. Keep the tracker call first-party; many browsers block third-party cookies.
 
 ```html
 <script src="/track.js" defer></script>
 ```
 
-Automatic pageviews and SPA route changes are sent. Custom events use attributes or the JS API:
+It sends pageviews, including route changes in single-page apps. Custom events use attributes or the JavaScript API:
 
 ```html
 <button data-wm-event="subscribe-sent" data-wm-from="post">Subscribe</button>
@@ -70,9 +149,9 @@ window.waymark.track("download", { file: "/cv.pdf" });
 window.waymark.identify(email); // after a form success; links the current visitor to this email
 ```
 
-The tracker also records outbound/download clicks without query strings, copy, scroll depth, visible time, coarse first-page traits and script errors. It drops frames and browsers carrying `waymark-off=1` or `umami-off=1`. The legacy `data-umami-event` attributes are read alongside `data-wm-event`.
+The tracker also records outbound and download clicks without query strings, copy, scroll depth, visible time, coarse first-page traits and script errors. It reads `data-umami-event` attributes alongside `data-wm-event`.
 
-## Run with Docker
+### Run with Docker
 
 ```bash
 cp .env.example .env
@@ -82,101 +161,52 @@ docker compose up -d --build
 
 The app listens on `127.0.0.1:3000` by default and keeps its SQLite file in the `waymark_data` volume at `/data`.
 
-## Privacy
+### Connect an assistant
 
-- First-party only. No third-party scripts, no cloud, no advertising cookies.
-- Storage: one SQLite file. Raw IP addresses are not stored. Country comes from the CDN header when present. Browser and OS are parsed from the user agent and stored per device.
-- **No cookie by default.** Cookieless visits use a monthly HMAC of the network address, browser and `AUTH_SECRET` (the raw address is discarded), so the visitor id changes every month.
-- Opt-in identity: the host site's `visitor-id` cookie (13 months, first-party, set only when a visitor clicks “Remember me”) is read on ingest and HMAC-derived into a stable Waymark visitor id. Waymark never sets this cookie itself.
-- Owner cookies (both `HttpOnly`, `SameSite=Lax`, first-party):
-  - `wm_session`: signed owner session, 30 days, dashboard host only.
-  - `wm_owner`: signed owner marker, 1 year, set on login (with `COOKIE_DOMAIN=.yourdomain`); the ingest endpoint drops events that carry it. A plain `waymark-off=1` (or legacy `umami-off=1`) cookie from the host site's opt-out route is also dropped.
-- Identity links are created only when a visitor submits an email through a tracked form (`window.waymark.identify(email)`). The public privacy page must say this before deployment. `identify(uuid)` after setting the opt-in `visitor-id` cookie joins that browser's earlier cookieless visits to the remembered visitor.
-
-## Import Umami history
-
-A one-time importer copies one Umami website into Waymark. It reads Umami's PostgreSQL tables `session`, `website_event`, `event_data` and `session_data` (column names as in Umami's [Prisma schema](https://github.com/umami-software/umami/blob/master/prisma/schema.prisma)); MySQL, ClickHouse and Umami's UI export are not supported.
-
-```sh
-psql -qAtX -v website_id=<uuid> -f scripts/umami-export.sql "$UMAMI_DATABASE_URL" > umami.ndjson
-# dry run: prints what would be added, writes nothing
-docker exec -i waymark node scripts/import-umami.mjs - < umami.ndjson
-# back up the database beside itself, then import in one transaction
-docker exec -i waymark node scripts/import-umami.mjs - --apply < umami.ndjson
-```
-
-Outside Docker, run `node scripts/import-umami.mjs umami.ndjson --db data/waymark.db --site-host example.com` (Node 24 or newer). Start Waymark once first so the database exists. `--until <ISO time>` skips history from when both trackers were running, which would otherwise count twice.
-
-| Umami | Waymark |
-|---|---|
-| session | one visitor; browser, OS, device, screen, language, country; `tz` session data becomes the time zone |
-| `distinct_id` | an `umami_distinct_id` identity; sessions sharing it are one person, other sessions are one anonymous person each |
-| `visit_id` | one visit, with referrer, UTM columns and session data as traits |
-| `event_type` 1 / 2 | pageview / custom event with its event data as properties |
-
-Not imported: other event types (performance metrics, links, pixels; counted in the report), revenue, reports and share links. Umami IDs are never matched to Waymark cookies, so a returning reader appears as a new person until identified, and owner exclusion does not apply to history.
-
-Re-running is safe: IDs are derived from Umami's, events already stored are skipped, and people merged since the last run stay merged. The export and the `.pre-umami-*` backup hold visitor data; delete them once the import is checked.
-
-## Configuration
-
-| Variable | Meaning |
-|---|---|
-| `AUTH_SECRET` | Long random string; signs visitor, session and owner cookies |
-| `ADMIN_PASSWORD_HASH` | Printed by `npm run hash-password` |
-| `DATABASE_PATH` | SQLite file, default `./data/waymark.db` |
-| `SITE_TIMEZONE` | IANA timezone for day buckets, "Today" ranges and report timestamps, default `UTC` |
-| `SITE_ORIGIN` | Public origin of the site with the tracker, used for origin checks |
-| `SITE_PUBLIC_URL` | Required. Live site checked by the Site slice, for example `https://<your-host>` |
-| `SITE_REPO_PATH` | Mounted site repo for the Content inventory; writable to allow `create_draft` |
-| `MCP_TOKEN` | Read-only bearer token for `/api/mcp` |
-| `MCP_WRITE_TOKEN` | Read and guarded write bearer token for `/api/mcp`; keep distinct from `MCP_TOKEN` |
-| `GITHUB_REPO` | `owner/name` target for `create_github_issue` |
-| `GHGATE_URL`, `GHGATE_TOKEN` | Optional: proxy and client token for `create_github_issue`, from a [ghgate](https://github.com/Egoushka/ghgate) you run |
-| `GHGATE_CA_URL` | Optional: where the container fetches that proxy's CA certificate at start |
-| `COOKIE_DOMAIN` | Optional, e.g. `.example.com`; needed for the owner cookie to reach the tracker on the apex domain |
-
-## Use it from an agent (MCP)
-
-Connect an agent to `https://<your-host>/api/mcp` with `Authorization: Bearer $MCP_TOKEN` for read tools, or `Authorization: Bearer $MCP_WRITE_TOKEN` for read and write tools. A signed-in owner session can also call `/api/mcp`.
-
-```bash
-curl -s https://<your-host>/api/mcp \
-  -H "Authorization: Bearer $MCP_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
-```
+Point your MCP client at `https://<your-host>/api/mcp` with `Authorization: Bearer $MCP_TOKEN` to read, or `Authorization: Bearer $MCP_WRITE_TOKEN` to read and write. A signed-in owner session can call it too.
 
 Read tools: `overview`, `recording_status`, `breakdowns`, `list_pages`, `page_detail`, `list_visits`, `get_visit`, `get_event`, `run_funnel`, `list_people`, `get_person`, `list_events`, `business_overview`, `list_content`, `site_health`.
 
-Owner-only HTTP endpoints for automation and exports:
+Write tools, listed only with write access:
 
-- `GET /api/health` returns ingest health and recording fields (`recording`, `lastEventAt`, `eventsToday`, `events24h`, `timezone`) without secrets.
-- `GET /api/export?dataset=events|visits|pages|people&range=30` downloads CSV for the active range and filters (owner session required).
-
-Write tools (listed and callable only with write auth, and each requires `confirm: true`):
 - `add_person_note` adds an internal note to a person.
 - `set_lead_stage` sets `new`, `contacted`, `qualified`, `waitlist`, `customer` or `dropped`.
-- `create_draft` writes a Markdown file under `content/drafts` in `SITE_REPO_PATH`; it never publishes.
-- `create_github_issue` opens an issue in `GITHUB_REPO` through ghgate.
+- `create_draft` writes a Markdown file under `content/drafts` in `SITE_REPO_PATH`.
+- `create_github_issue` opens an issue in `GITHUB_REPO` through ghgate, so no GitHub token is stored in Waymark or handed to the assistant. It needs a ghgate client token; see the [configuration reference](docs/configuration.md).
 
-GitHub writes go through a [ghgate](https://github.com/Egoushka/ghgate) proxy that you run, so no GitHub token is stored in Waymark or handed to the agent. Set `GHGATE_URL`, `GHGATE_CA_URL` and a `GHGATE_TOKEN` allowed to write the target repo; without them `create_github_issue` does not work. [.env.example](.env.example) shows the variables for running outside the container.
+### Privacy
 
-## Development
+- First-party only: no third-party scripts, no cloud, no advertising cookies.
+- No analytics cookie by default. A visitor id is a keyed hash of network address, browser and `AUTH_SECRET` that changes every month; raw IP addresses are not stored.
+- Emails are stored when a visitor submits one through a form you wired to `identify`. Say so on your privacy page.
+
+The [privacy notes](docs/privacy.md) list each cookie and what it holds. Every variable is in the [configuration reference](docs/configuration.md).
+
+### Develop
 
 ```bash
 npm test         # unit tests
 npm run typecheck
 npm run build
-npm run doctor   # check env and mounted paths
+npm run doctor   # checks your shell's variables; for .env: node --env-file=.env scripts/doctor.mjs
 ```
 
 ## What it does not do
 
 - It does not recognise a person across devices on its own: the join needs the same email on both.
-- Without the opt-in cookie a visitor's id changes every month, so a longer history starts anew.
-- It has one owner login; there are no teams or roles.
-- It does not import from any tool other than Umami on PostgreSQL.
+- Without the opt-in cookie a visitor's id changes every month, so visits from different months are joined only through an email.
+- It has one owner login and one site per install; there are no teams or roles.
+- The three product funnels on the Business page are written into [the code](src/lib/business.ts) for the author's pages. For your own pages use a custom funnel.
+- The site checks look for fixed paths: `/status.json`, `/sitemap.xml`, `/feed.xml`, `/robots.txt` and `/pagefind/pagefind.js`. A path your site lacks shows as failing.
+- It imports from Umami on PostgreSQL and from no other tool.
+
+## Where it is going
+
+| Item | State |
+|---|---|
+| [Umami history import](docs/import-umami.md) | Works today |
+| A Markdown editor with preview and validation that publishes through a pull request ([roadmap, slice 7](ROADMAP.md#slice-order)) | Planned |
+| More guarded MCP write tools for publishing and outreach ([roadmap, slice 8](ROADMAP.md#slice-order)) | Planned |
 
 ## Help and feedback
 
