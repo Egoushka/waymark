@@ -86,6 +86,13 @@ CREATE INDEX IF NOT EXISTS idx_event_ts ON event(ts);
 CREATE INDEX IF NOT EXISTS idx_event_visitor ON event(visitor_id);
 CREATE INDEX IF NOT EXISTS idx_event_visit ON event(visit_id);
 CREATE INDEX IF NOT EXISTS idx_event_name ON event(name);
+
+CREATE TABLE IF NOT EXISTS discarded (
+  day TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  count INTEGER NOT NULL,
+  PRIMARY KEY (day, reason)
+);
 `;
 
 export function openDb(file: string = databasePath()): Db {

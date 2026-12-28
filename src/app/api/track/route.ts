@@ -2,7 +2,7 @@ import { OWNER_COOKIE, isValidOwnerToken } from "@/lib/auth";
 import { parseCookieHeader } from "@/lib/cookies";
 import { getDb } from "@/lib/db";
 import { authSecret, siteOrigin } from "@/lib/env";
-import { anonymousVisitorId, parseTrackInput, recordTrack, resolveVisitorId } from "@/lib/tracking";
+import { anonymousVisitorId, countDiscarded, parseTrackInput, recordTrack, resolveVisitorId } from "@/lib/tracking";
 
 export const runtime = "nodejs";
 
@@ -58,8 +58,15 @@ export async function POST(request: Request) {
   if (!parsed.ok) return new Response(parsed.error, { status: 400 });
 
   const cookies = parseCookieHeader(request.headers.get("cookie"));
-  if (isValidOwnerToken(cookies[OWNER_COOKIE])) return new Response(null, { status: 204 });
-  if (cookies["waymark-off"] === "1" || cookies["umami-off"] === "1") return new Response(null, { status: 204 });
+  const excluded = isValidOwnerToken(cookies[OWNER_COOKIE])
+    ? "owner"
+    : cookies["waymark-off"] === "1" || cookies["umami-off"] === "1"
+      ? "opted-out"
+      : null;
+  if (excluded) {
+    if (parsed.value.t !== "identify") countDiscarded(getDb(), excluded);
+    return new Response(null, { status: 204 });
+  }
 
   const now = Date.now();
   const userAgent = request.headers.get("user-agent") ?? "";

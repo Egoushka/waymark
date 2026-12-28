@@ -1,4 +1,5 @@
 import type { Db } from "./db";
+import { getDiscarded, type Discarded } from "./tracking";
 
 export type Overview = {
   days: number;
@@ -8,6 +9,8 @@ export type Overview = {
   topSources: { source: string; visits: number }[];
   recent: RecentEvent[];
   live: number;
+  /** Hits answered but not stored, counted per UTC day. */
+  notCounted: Discarded;
 };
 
 export type RecentEvent = {
@@ -127,6 +130,7 @@ export function getOverview(db: Db, days: number, now = Date.now()): Overview {
 
   return {
     days: safeDays,
+    notCounted: getDiscarded(db, Date.parse(series[0].day), now),
     totals: {
       people: Number(totalsRow.people ?? 0),
       visits,

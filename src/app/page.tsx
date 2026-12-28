@@ -22,6 +22,7 @@ import {
 import { getDb } from "@/lib/db";
 import { deltaPct, formatNumber, formatSeconds, formatSigned } from "@/lib/format";
 import { requireOwner } from "@/lib/session";
+import { getDiscarded } from "@/lib/tracking";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Overview" };
@@ -46,6 +47,8 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const db = getDb();
   const data = getOverviewAnalytics(db, range, filters, now);
   const options = getFilterOptions(db);
+  const notCounted = getDiscarded(db, range.from, range.to);
+  const notCountedNotes = [tz === "UTC" ? "" : "UTC days", Object.keys(filters).length ? "filters do not apply" : ""].filter(Boolean);
   const current = data.totals.current;
   const previous = data.totals.previous;
   const recent = data.recent.slice(0, 8);
@@ -129,6 +132,10 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
             },
           ]}
         />
+        <p className="mt-2 text-xs text-muted-foreground">
+          Not counted: {formatNumber(notCounted.owner)} of your own, {formatNumber(notCounted.bot)} {notCounted.bot === 1 ? "bot" : "bots"},{" "}
+          {formatNumber(notCounted.optedOut)} opted out{notCountedNotes.length ? ` (${notCountedNotes.join(", ")})` : ""}.
+        </p>
       </div>
 
       <div className="mt-4">

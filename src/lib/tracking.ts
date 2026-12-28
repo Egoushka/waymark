@@ -301,6 +301,31 @@ function linkIdentity(db: Db, visitorId: string, kind: string, value: string, no
   db.prepare("UPDATE person SET last_seen = ? WHERE id = ? AND last_seen < ?").run(now, target, now);
 }
 
+export type DiscardReason = "bot" | "owner" | "opted-out";
+
+export type Discarded = { bot: number; owner: number; optedOut: number };
+
+const utcDay = (ts: number) => new Date(ts).toISOString().slice(0, 10);
+
+/** Only a tally per UTC day and reason: nothing about who sent the hit or what it was. */
+export function countDiscarded(db: Db, reason: DiscardReason, now = Date.now()): void {
+  db.prepare("INSERT INTO discarded (day, reason, count) VALUES (?, ?, 1) ON CONFLICT (day, reason) DO UPDATE SET count = count + 1").run(utcDay(now), reason);
+}
+
+/**
+ * Discarded hits on the UTC days covering a time window. The first day is the one nearest the window's start, so a
+ * site-time-zone midnight does not pull in the whole UTC day before it.
+ */
+export function getDiscarded(db: Db, from: number, to: number): Discarded {
+  const last = utcDay(to);
+  const nearest = utcDay(from + 12 * 60 * 60 * 1000);
+  const rows = db
+    .prepare("SELECT reason, SUM(count) AS count FROM discarded WHERE day >= ? AND day <= ? GROUP BY reason")
+    .all(nearest < last ? nearest : last, last) as { reason: DiscardReason; count: number }[];
+  const total = (reason: DiscardReason) => Number(rows.find((row) => row.reason === reason)?.count ?? 0);
+  return { bot: total("bot"), owner: total("owner"), optedOut: total("opted-out") };
+}
+
 export function recordTrack(db: Db, input: TrackInput, context: TrackContext = {}): TrackResult {
   const now = context.now ?? Date.now();
   const meta = parseUserAgent(context.userAgent);
@@ -311,6 +336,7 @@ export function recordTrack(db: Db, input: TrackInput, context: TrackContext = {
   const visitorWasExisting = !!visitor;
 
   if (meta.bot) {
+    if (input.t !== "identify") countDiscarded(db, "bot", now);
     return { visitorId: visitor?.id ?? null, stored: false, bot: true };
   }
 

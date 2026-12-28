@@ -63,7 +63,7 @@ const DAYS_PROPERTY = { type: "number", enum: [1, 7, 30, 90, 365], description: 
 const TOOLS = [
   {
     name: "overview",
-    description: "Site analytics overview: people, visits, pageviews, actions, bounce rate, top pages and sources.",
+    description: "Site analytics overview: people, visits, pageviews, actions, bounce rate, top pages and sources, and the hits not counted (owner, bot, opted out).",
     inputSchema: { type: "object", properties: { days: { type: "number", enum: [1, 7, 30, 90, 365] } } },
     readOnly: true,
   },

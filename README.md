@@ -15,7 +15,7 @@ Self-hosted web analytics that shows people, not only counts: a reader's laptop,
 
 It runs on your server and keeps everything in one SQLite file. No cloud and no third-party scripts. A dashboard shows visits, pages, funnels and people, and an MCP server (Model Context Protocol, the way AI assistants call tools) lets your assistant read the same data.
 
-**Status:** v0.3.0, 2026-12-26. It runs one site per install, with one owner account.
+**Status:** v0.3.1, 2026-12-28. It runs one site per install, with one owner account.
 
 ## Follow one reader from first link to signup
 

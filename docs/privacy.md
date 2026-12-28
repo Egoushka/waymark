@@ -7,4 +7,5 @@
 - Owner cookies (both `HttpOnly`, `SameSite=Lax`, first-party):
   - `wm_session`: signed owner session, 30 days, dashboard host only.
   - `wm_owner`: signed owner marker, 1 year, set on login (with `COOKIE_DOMAIN=.yourdomain`); the ingest endpoint drops events that carry it. A plain `waymark-off=1` (or legacy `umami-off=1`) cookie from the host site's opt-out route is also dropped.
+- Discarded hits (your own, bots, opted out) are kept only as a count per UTC day and reason, with no visitor, IP address, user agent or path.
 - Identity links are created only when a visitor submits an email through a tracked form (`window.waymark.identify(email)`). The public privacy page must say this before deployment. `identify(uuid)` after setting the opt-in `visitor-id` cookie joins that browser's earlier cookieless visits to the remembered visitor.
