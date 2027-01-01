@@ -188,7 +188,7 @@ The [privacy notes](docs/privacy.md) list each cookie and what it holds. Every v
 npm test         # unit tests
 npm run typecheck
 npm run build
-npm run doctor   # checks your shell's variables; for .env: node --env-file=.env scripts/doctor.mjs
+npm run doctor   # reads .env if present, with shell variables taking precedence
 ```
 
 ## What it does not do
