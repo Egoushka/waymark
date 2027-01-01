@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Mark, Icon } from "@/components/icon";
 import { adminPasswordHash } from "@/lib/env";
 import { isOwnerRequest } from "@/lib/session";
+import { version } from "@/lib/version";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +46,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             </li>
           </ul>
         </div>
-        <p className="text-xs text-muted-foreground">self-hosted, first-party, v0.2.0</p>
+        <p className="text-xs text-muted-foreground">self-hosted, first-party, v{version}</p>
       </section>
 
       <section className="grid min-h-screen place-items-center px-5 py-12 sm:px-10 lg:px-14">

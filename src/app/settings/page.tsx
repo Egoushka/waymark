@@ -3,6 +3,7 @@ import { Panel } from "@/components/panel";
 import { Shell } from "@/components/shell";
 import { adminPasswordHash, cookieDomain, databasePath, githubRepo, mcpToken, mcpWriteToken, siteOrigin, siteRepoPath } from "@/lib/env";
 import { requireOwner } from "@/lib/session";
+import { version } from "@/lib/version";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Settings" };
@@ -49,7 +50,7 @@ export default async function SettingsPage() {
             <Field label="MCP read token" value={mcpToken() ? "configured" : "owner session only"} />
             <Field label="MCP write token" value={mcpWriteToken() ? "configured" : "writes need owner session"} />
             <Field label="GitHub writes" value={githubRepo() && process.env.GHGATE_TOKEN?.trim() ? `${githubRepo()} via ghgate` : "not configured"} />
-            <Field label="Version" value="0.2.0" />
+            <Field label="Version" value={version} />
           </dl>
         </Panel>
       </div>
