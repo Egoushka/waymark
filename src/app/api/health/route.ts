@@ -1,12 +1,13 @@
 import { getRecordingStatus } from "@/lib/analytics";
 import { getDb } from "@/lib/db";
 import { isOwnerRequest } from "@/lib/session";
+import { version } from "@/lib/version";
 
 export const runtime = "nodejs";
 
 export async function GET() {
   try {
-    const base = { ok: true, service: "waymark", version: "0.2.0" };
+    const base = { ok: true, service: "waymark", version };
     if (!(await isOwnerRequest())) return Response.json(base);
     const recording = getRecordingStatus(getDb());
     return Response.json({
@@ -18,6 +19,6 @@ export async function GET() {
       timezone: recording.tz,
     });
   } catch {
-    return Response.json({ ok: false, service: "waymark", version: "0.2.0" }, { status: 503 });
+    return Response.json({ ok: false, service: "waymark", version }, { status: 503 });
   }
 }

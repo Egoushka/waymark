@@ -20,6 +20,7 @@ import { getDb } from "./db";
 import { siteRepoPath, sitePublicUrl } from "./env";
 import { getEventSummary, getOverview, getPeople, getPerson } from "./queries";
 import { checkSiteHealth, readContentInventory } from "./site";
+import { version } from "./version";
 import { LEAD_STAGES, addPersonNote, createDraft, createGithubIssue, setLeadStage } from "./writes";
 
 type JsonRpcId = string | number | null;
@@ -408,7 +409,7 @@ export async function handleMcpRequest(
     return reply({
       protocolVersion: requested || "2025-06-18",
       capabilities: { tools: {} },
-      serverInfo: { name: "waymark", version: "0.2.0" },
+      serverInfo: { name: "waymark", version },
       instructions: canWrite
         ? "Read and guarded write access to hrabovskyi.online analytics, people, leads, content and site health. Write tools need confirm: true; create_github_issue writes through ghgate."
         : "Read-only access to hrabovskyi.online analytics, people, leads, content inventory and site health.",
