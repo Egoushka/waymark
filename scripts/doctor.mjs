@@ -1,6 +1,8 @@
 import { accessSync, constants, existsSync } from "node:fs";
 import { join } from "node:path";
 
+if (existsSync(".env")) process.loadEnvFile();
+
 const problems = [];
 const warnings = [];
 const lines = [];
